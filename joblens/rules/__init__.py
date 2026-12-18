@@ -1,0 +1,33 @@
+"""Rule registry. Each rule is a function Ctx -> list[Suspect]."""
+
+from __future__ import annotations
+
+import logging
+
+from ..models import Suspect
+from .base import Ctx, Rule
+from .cluster_config_change import cluster_config_change
+from .code_change import code_change
+from .data_growth import data_growth
+from .queue_or_compute_wait import queue_or_compute_wait
+
+log = logging.getLogger("joblens")
+
+RULES: list[Rule] = [code_change, data_growth, cluster_config_change, queue_or_compute_wait]
+
+
+def run_rules(ctx: Ctx) -> tuple[list[Suspect], list[str]]:
+    """Run every rule. A failing rule is reported in limitations and skipped."""
+    found: list[Suspect] = []
+    limits: list[str] = []
+    for rule in RULES:
+        try:
+            found.extend(rule(ctx))
+        except Exception as e:  # noqa: BLE001 - one broken rule must not hide the others
+            log.warning("joblens rule %s failed: %s", rule.__name__, e)
+            limits.append(f"Rule {rule.__name__} failed and was skipped ({type(e).__name__}).")
+    found.sort(key=lambda s: s.score, reverse=True)
+    return found, limits
+
+
+__all__ = ["RULES", "Ctx", "run_rules"]

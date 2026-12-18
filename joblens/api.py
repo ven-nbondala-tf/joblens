@@ -1,0 +1,234 @@
+"""Entry-point orchestration: diagnose()."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from . import narrate
+from .analysis import baseline as baseline_mod
+from .analysis import compare as compare_mod
+from .collectors import jobs as jobs_collector
+from .config import Config, get_config
+from .models import CostInfo, Report, RunSnapshot
+from .rules import Ctx, run_rules
+
+log = logging.getLogger("joblens")
+
+# Optional collectors (tables, queries, steps, ...) register here. Each one adds numbers and
+# labels to a RunSnapshot (extras, attrs) and returns its limitations. They must never raise,
+# and a failure is caught here as well.
+Enricher = Callable[[Any, RunSnapshot, Config], list[str]]
+ENRICHERS: list[Enricher] = []
+
+
+class JoblensError(RuntimeError):
+    """Raised in adhoc, cli and sweep modes when no report can be produced at all."""
+
+
+def _client(client: Any | None) -> Any:
+    if client is not None:
+        return client
+    from databricks.sdk import WorkspaceClient
+
+    return WorkspaceClient()
+
+
+def _compute_type(run: RunSnapshot, keys: set[str] | None) -> str:
+    kinds = {
+        "serverless" if t.compute_kind == "warehouse" else t.compute_kind
+        for t in run.tasks
+        if keys is None or t.task_key in keys
+    } - {"unknown"}
+    if not kinds:
+        return "unknown"
+    return kinds.pop() if len(kinds) == 1 else "mixed"
+
+
+def _dedupe(items: list[str]) -> list[str]:
+    seen: set[str] = set()
+    out = []
+    for i in items:
+        if i not in seen:
+            seen.add(i)
+            out.append(i)
+    return out
+
+
+def _failure_report(
+    job_id: int | None, run_id: int | None, mode: str, why: str, limits: list[str]
+) -> Report:
+    return Report(
+        job_id=job_id or 0,
+        job_name="",
+        run_id=run_id or 0,
+        mode=mode,
+        compute_type="unknown",
+        status="insufficient_history",
+        headline="joblens could not analyse this run",
+        summary="joblens could not analyse this run. The job itself is not affected.",
+        limitations=_dedupe([*limits, why]),
+    )
+
+
+def _diagnose(
+    *,
+    job_id: int | None,
+    run_id: int | None,
+    mode: str,
+    cfg: Config,
+    baseline_since: str | None,
+    match_params: bool,
+    self_task_key: str | None,
+    client: Any | None,
+) -> Report:
+    limits: list[str] = []
+    w = _client(client)
+
+    if run_id is None:
+        if job_id is None:
+            raise JoblensError("Pass job_id or run_id.")
+        run_id, lim = jobs_collector.latest_completed_run_id(w, job_id)
+        limits += lim
+        if run_id is None:
+            raise JoblensError("; ".join(lim) or "No completed run found.")
+
+    job = None
+    if job_id is not None:
+        job, lim = jobs_collector.get_job(w, job_id)
+        limits += lim
+    target, lim = jobs_collector.get_run(w, run_id, job)
+    limits += lim
+    if target is None:
+        raise JoblensError("; ".join(lim) or f"Run {run_id} could not be read.")
+    if job is None and target.job_id is not None:
+        job, lim = jobs_collector.get_job(w, target.job_id)
+        limits += lim
+        if job is not None:
+            target, _ = jobs_collector.get_run(w, run_id, job)
+            assert target is not None
+    job_id = target.job_id if target.job_id is not None else job_id
+
+    # A run that is still going (in_job mode, or ad hoc on a live run): compare finished tasks.
+    keys: set[str] | None = None
+    if mode == "in_job" or target.in_progress:
+        keys = {
+            t.task_key for t in target.tasks if t.completed and t.task_key != self_task_key
+        }
+        if mode != "in_job":
+            limits.append("The run is still in progress, so only its finished tasks are compared.")
+        if not keys:
+            limits.append("No task has finished yet, so there is nothing to compare.")
+    if target.result_state not in (None, "SUCCESS") and not target.in_progress:
+        limits.append(
+            f"The target run ended with {target.result_state}. Durations of a failed run "
+            "may not be comparable."
+        )
+
+    baselines, lim = baseline_mod.select_baseline(
+        w, target, n=cfg.baseline, since=baseline_since, match_params=match_params, job=job
+    )
+    limits += lim
+    if keys:
+        usable = [b for b in baselines if keys <= {t.task_key for t in b.tasks}]
+        if len(usable) < len(baselines):
+            limits.append(
+                f"{len(baselines) - len(usable)} earlier run(s) lacked some of the tasks being "
+                "compared and were left out."
+            )
+        baselines = usable
+
+    for snap in [target, *baselines]:
+        for enricher in ENRICHERS:
+            try:
+                limits += enricher(w, snap, cfg)
+            except Exception as e:  # noqa: BLE001
+                limits.append(f"A data source failed and was skipped ({type(e).__name__}).")
+
+    low_history = len(baselines) < 3
+    t_vals = compare_mod.extract(target, keys)
+    b_vals = [compare_mod.extract(b, keys) for b in baselines]
+    metrics = compare_mod.compare(t_vals, b_vals, cfg) if baselines else []
+    if not any(m.scope == "input" for m in metrics):
+        limits.append(
+            "No input size data was available, so data growth and file counts could not be "
+            "checked."
+        )
+
+    ctx = Ctx(target, baselines, metrics, cfg, mode=mode, low_history=low_history)
+    suspects, lim = run_rules(ctx)
+    limits += lim
+
+    p = ctx.primary
+    pct = p.pct_change if p else None
+    target_s = float(p.target) if p and p.target is not None else None
+    base_s = float(p.baseline) if p and p.baseline is not None else None
+    if not baselines or p is None:
+        status = "insufficient_history"
+    elif ctx.slower:
+        status = "regressed"
+    elif p.flagged and p.direction == "down":
+        status = "improved"
+    else:
+        status = "normal"
+
+    flagged = [m for m in metrics if m.flagged]
+    return Report(
+        job_id=int(job_id or 0),
+        job_name=target.job_name,
+        run_id=run_id,
+        mode=mode,
+        compute_type=_compute_type(target, keys),
+        status=status,
+        headline=narrate.headline(status, pct, target_s, base_s),
+        summary=narrate.summarize(status, pct, target_s, base_s, suspects, flagged, low_history),
+        suspects=suspects,
+        metrics=metrics,
+        cost=CostInfo(),
+        baseline_run_ids=[b.run_id for b in baselines],
+        limitations=_dedupe(limits),
+        run_page_url=target.run_page_url,
+        duration_s=target_s,
+        baseline_median_duration_s=base_s,
+        duration_change_pct=pct,
+    )
+
+
+def diagnose(
+    job_id: int | None = None,
+    run_id: int | None = None,
+    *,
+    baseline: int | None = None,
+    baseline_since: str | None = None,
+    match_params: bool = False,
+    mode: str = "adhoc",
+    self_task_key: str | None = None,
+    warn_if_slower_pct: float | None = None,
+    client: Any | None = None,
+    **config_overrides: Any,
+) -> Report:
+    """Explain why a job run was slower or more expensive than usual.
+
+    In ``mode="in_job"`` this never raises: any failure becomes a Report that lists what went
+    wrong. In every other mode, an unusable input (no auth, unknown run) raises JoblensError.
+    """
+    cfg = get_config(baseline=baseline, warn_if_slower_pct=warn_if_slower_pct, **config_overrides)
+    try:
+        return _diagnose(
+            job_id=job_id,
+            run_id=run_id,
+            mode=mode,
+            cfg=cfg,
+            baseline_since=baseline_since,
+            match_params=match_params,
+            self_task_key=self_task_key,
+            client=client,
+        )
+    except Exception as e:  # noqa: BLE001
+        if mode != "in_job":
+            raise
+        log.warning("joblens failed in in_job mode: %s", e)
+        return _failure_report(
+            job_id, run_id, mode, f"joblens hit an error: {type(e).__name__}: {str(e)[:150]}", []
+        )
