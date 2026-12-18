@@ -11,6 +11,7 @@ from .analysis import baseline as baseline_mod
 from .analysis import compare as compare_mod
 from .collectors import jobs as jobs_collector
 from .config import Config, get_config
+from .errors import JoblensError
 from .models import CostInfo, Report, RunSnapshot
 from .rules import Ctx, run_rules
 
@@ -21,10 +22,6 @@ log = logging.getLogger("joblens")
 # and a failure is caught here as well.
 Enricher = Callable[[Any, RunSnapshot, Config], list[str]]
 ENRICHERS: list[Enricher] = []
-
-
-class JoblensError(RuntimeError):
-    """Raised in adhoc, cli and sweep modes when no report can be produced at all."""
 
 
 def _client(client: Any | None) -> Any:

@@ -1,0 +1,22 @@
+# Add joblens as the last task of your job (a Databricks Asset Bundle fragment).
+tasks:
+  - task_key: load
+    notebook_task: { notebook_path: /Workspace/Shared/pipeline/load }
+  - task_key: transform
+    depends_on: [{ task_key: load }]
+    notebook_task: { notebook_path: /Workspace/Shared/pipeline/transform }
+
+  - task_key: joblens_report
+    depends_on: [{ task_key: load }, { task_key: transform }]
+    run_if: ALL_DONE            # run even if an earlier task failed
+    notebook_task:
+      notebook_path: /Workspace/Shared/joblens/report
+      base_parameters:
+        job_id: "{{job.id}}"
+        run_id: "{{job.run_id}}"
+        self_task_key: "{{task.name}}"
+        warn_if_slower_pct: "50"
+        history_table: team_ops.joblens_runs
+        slack_secret: team-ops/joblens-slack-webhook   # <scope>/<key>, never the URL itself
+    # Serverless: add an environment with the joblens wheel.
+    # Classic: add the wheel under `libraries`.

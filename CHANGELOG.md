@@ -5,3 +5,7 @@
 - Milestone 1: package skeleton, Jobs API collector, robust comparison against a baseline,
   four rules (`code_change`, `data_growth`, `cluster_config_change`, `queue_or_compute_wait`),
   template summary, text output, tests.
+- Milestone 2: HTML card (inline CSS, no scripts, light and dark safe), `to_markdown` (GitHub and
+  Slack), `save()` to a Delta history table, `notify()` for Slack and generic webhooks,
+  `raise_if_slower()`, in_job mode never raises from outputs, `joblens.notebook.run_report`, and
+  `notebooks/report.py`.

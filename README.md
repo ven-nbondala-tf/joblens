@@ -37,16 +37,21 @@ Run: https://<workspace>/#job/1/run/100
 
 ## Status
 
-Milestone 1 of 8 is done. What works today:
+Milestones 1 and 2 of 8 are done. What works today:
 
 - `diagnose(job_id=...)` and `diagnose(run_id=...)`, on classic, serverless and mixed jobs.
 - Comparison against the previous successful runs (median, MAD, robust z-score).
 - Four rules: `code_change`, `data_growth`, `cluster_config_change`, `queue_or_compute_wait`.
-- A plain-text report. Every data source is optional and a failed call is listed under
-  limitations instead of stopping the report.
+- An HTML card in notebooks (readable in light and dark themes), plain text elsewhere, Markdown
+  for PR comments and Slack, and JSON.
+- `save()` to a Delta history table and `notify()` to a Slack or generic webhook.
+- In-job mode and a ready-made report notebook (`notebooks/report.py`).
+- Every data source is optional and a failed call is listed under limitations instead of
+  stopping the report.
 
-Not built yet (see the milestone list in the project brief): HTML card, `save()`, `notify()`,
-`track()`, `sweep()`, the CLI, query history, cost estimates, event logs and LLM narration.
+Not built yet: `track()`, `sweep()`, the CLI, query history, table statistics, cost estimates,
+event logs and LLM narration. Until table statistics exist, reports say that input size was
+not available and the `data_growth` rule only fires if you supply that data.
 
 ## Install
 
@@ -68,21 +73,81 @@ diagnose(run_id=98765, baseline=20).show()   # a specific run, 20 runs of histor
 Authentication uses the Databricks SDK default: it works as is inside a notebook or a job, and
 on a laptop it reads your profile or `DATABRICKS_*` environment variables.
 
-### As the last task of a job
+### The report object
 
 ```python
-r = diagnose(job_id=..., run_id=..., mode="in_job", self_task_key="joblens_report")
-r.show()
+r = diagnose(job_id=123)
+r.show()                       # HTML card in a notebook, text elsewhere
+r.show(all_metrics=True)       # include every compared metric
+r.to_markdown()                # GitHub flavour; r.to_markdown("slack") for Slack
+r.to_html(); r.to_json(); r.to_dict()
+r.save("team_ops.joblens_runs")                      # append one row, creates the table
+r.notify(slack_webhook="https://hooks.slack.com/services/...", only_if_regressed=True)
 ```
 
-In `in_job` mode the target run is still going. Only finished tasks are compared, and joblens
-never raises, so it cannot fail your run.
+![The report card in a light notebook theme](docs/images/card-light.png)
+
+![The same card in a dark theme](docs/images/card-dark.png)
+
+Several suspects can each explain most of the slowdown, so their shares may overlap. Confidence
+tells you how much to trust each one.
+
+### As the last task of a job
+
+Add `notebooks/report.py` as the last task, with `run_if: ALL_DONE`:
+
+```yaml
+- task_key: joblens_report
+  depends_on: [{task_key: load}, {task_key: transform}]
+  run_if: ALL_DONE
+  notebook_task:
+    notebook_path: /Shared/joblens/report
+    base_parameters:
+      job_id: "{{job.id}}"
+      run_id: "{{job.run_id}}"
+      self_task_key: "{{task.name}}"
+      warn_if_slower_pct: "50"
+      history_table: team_ops.joblens_runs
+      slack_secret: team-ops/joblens-slack-webhook    # <secret scope>/<key>
+```
+
+Or in code:
+
+```python
+r = diagnose(job_id=..., run_id=..., mode="in_job", self_task_key="joblens_report",
+             warn_if_slower_pct=50)
+r.show(); r.save("team_ops.joblens_runs"); r.notify(slack_webhook=..., only_if_regressed=True)
+```
+
+In `in_job` mode:
+
+- The run is still going, so only finished tasks are compared, against the same tasks in earlier
+  runs. The joblens task itself is left out.
+- `diagnose`, `save` and `notify` never raise. A failure is listed under limitations, so joblens
+  cannot fail your run.
+- Cost is not shown yet, because billing data lags by hours. Cost estimates arrive in a later
+  milestone and will be labelled as estimates.
+- To fail the task on purpose, call `r.raise_if_slower(50)` (50 means 50 percent slower). The
+  notebook does this when you set the `fail_if_slower_pct` widget. It is off by default.
+- Keep the Slack webhook in a secret scope and pass `slack_secret`, so the URL never sits in the
+  job configuration. joblens never logs or stores the URL.
+
+### The history table
+
+`save()` appends one row per report: `generated_at, job_id, job_name, run_id, mode,
+compute_type, status, headline, summary, top_cause, top_confidence, duration_s,
+baseline_median_duration_s, duration_change_pct, cost_value, cost_kind, cost_change_pct,
+suspects_json, metrics_json, limitations_json, baseline_run_ids, joblens_version`. The default
+table is `joblens_runs` in the current catalog and schema (`JOBLENS_HISTORY_TABLE` or
+`joblens.configure(history_table=...)` to change it). `metrics_json` keeps only flagged metrics.
 
 ## What each data source needs
 
 | Source | Needs | If missing |
 |---|---|---|
 | Jobs API | Can View on the job | The report says which call was denied. |
+| `save()` | Permission to create or append to the table, and a Spark session | Raises, or in `in_job` mode adds a limitation. |
+| `notify()` | An https webhook URL | Raises, or in `in_job` mode adds a limitation. |
 
 More sources are added in later milestones.
 

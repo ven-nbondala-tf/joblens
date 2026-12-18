@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+import logging
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
 from . import __version__
+
+log = logging.getLogger("joblens")
 
 
 @dataclass
@@ -159,7 +163,86 @@ class Report:
     def to_json(self, indent: int | None = 2) -> str:
         return json.dumps(self.to_dict(), indent=indent, default=str)
 
-    def show(self) -> None:
+    # ------------------------------------------------------------------ outputs
+
+    def show(self, html: bool = True, all_metrics: bool = False) -> None:
+        """Show the report: an HTML card in a Databricks notebook, plain text elsewhere."""
+        if html:
+            from .context import display_html
+            from .report.render_html import render_html
+
+            try:
+                if display_html(render_html(self, all_metrics)):
+                    return
+            except Exception:  # noqa: BLE001 - fall through to text
+                pass
         from .report.render_text import render_text
 
-        print(render_text(self))
+        print(render_text(self, all_metrics))
+
+    def to_html(self, all_metrics: bool = False) -> str:
+        from .report.render_html import render_html
+
+        return render_html(self, all_metrics)
+
+    def to_markdown(self, flavor: str = "github") -> str:
+        from .report.render_markdown import render_markdown
+
+        return render_markdown(self, flavor)
+
+    def _guard(self, what: str, fn: Callable[[], bool]) -> bool:
+        """In in_job mode an output failure is logged and swallowed. Elsewhere it raises."""
+        try:
+            return fn()
+        except Exception as e:
+            if self.mode != "in_job":
+                raise
+            msg = f"{what} failed: {type(e).__name__}"
+            log.warning("joblens %s", msg)
+            self.limitations.append(msg)
+            return False
+
+    def save(self, table: str | None = None, spark: Any | None = None) -> bool:
+        """Append this report to a Delta table (default: the configured history table)."""
+        from .config import get_config
+        from .report.save import save_report
+
+        name = table or get_config().history_table
+
+        def run() -> bool:
+            save_report(self, name, spark)
+            return True
+
+        return self._guard("Saving the report", run)
+
+    def notify(
+        self,
+        slack_webhook: str | None = None,
+        webhook_url: str | None = None,
+        only_if_regressed: bool = True,
+    ) -> bool:
+        """Post to a Slack incoming webhook and/or a generic webhook."""
+        from .config import get_config
+        from .report.notify import send
+
+        slack = slack_webhook or get_config().slack_webhook
+
+        def run() -> bool:
+            return send(
+                self,
+                slack_webhook=slack,
+                webhook_url=webhook_url,
+                only_if_regressed=only_if_regressed,
+            )
+
+        return self._guard("Sending the notification", run)
+
+    def raise_if_slower(self, pct: float) -> None:
+        """Opt-in failure: raise SlowerThanThreshold if the run is at least `pct` percent slower."""
+        from .errors import SlowerThanThreshold
+
+        if self.duration_change_pct is not None and self.duration_change_pct >= pct:
+            raise SlowerThanThreshold(
+                f"Run {self.run_id} is {self.duration_change_pct:.0f}% slower than usual "
+                f"(limit {pct:.0f}%)."
+            )

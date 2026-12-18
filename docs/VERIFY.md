@@ -18,6 +18,18 @@ items below could not be confirmed without a live workspace. Each says how to ch
 | Task `completed` | A task is finished when its `life_cycle_state` is `TERMINATED`. | Inspect a run in progress with `get-run`. |
 | Permissions | "Can View" on the job is enough for `jobs.get`, `jobs.get_run` and `jobs.list_runs`. | Run `diagnose()` as a user with only Can View. Any denied call shows up under limitations. |
 
+## Outputs and job wiring (milestone 2)
+
+| Item | Assumption in the code | How to check |
+|---|---|---|
+| `displayHTML` lookup | In a Databricks notebook, `displayHTML` is in the IPython user namespace, so `get_ipython().user_ns["displayHTML"]` finds it. If it is not found, `show()` prints text. | Call `r.show()` in a classic and a serverless notebook. You should see the card, not text. |
+| Dynamic values | `{{job.id}}` is the job id, `{{job.run_id}}` is the id of the whole job run, and `{{task.name}}` is the current task's key. | Print the widgets in a test run of the report notebook. |
+| Task finished state | While the report task runs, the other tasks are `TERMINATED` and the report task itself is still running, so it is never in the comparison even without `self_task_key`. | Run the job once and print `get-run` for the in-progress run. |
+| `createDataFrame` with a DDL schema string | `spark.createDataFrame([row], "col type, ...")` and `.write.mode("append").saveAsTable(...)` work on serverless and classic compute. | Call `r.save("<catalog>.<schema>.joblens_runs")` in both. |
+| Array column | `baseline_run_ids` is written as `array<bigint>`. | `DESCRIBE <table>` after the first save. |
+| Secret scope | `dbutils.secrets.get(scope, key)` returns the webhook URL inside a job. | Create a scope and run the notebook with `slack_secret` set. |
+| Slack webhook | An incoming webhook accepts `{"text": ...}` with Slack's `*bold*` and `<url|label>` markup. | Post to a test channel. |
+
 ## Cost (milestone 3 onward)
 
 Not started in this milestone. Items are added here as each collector is built.
