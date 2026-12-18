@@ -2,6 +2,7 @@
 
 import http.server
 import json
+import re
 import threading
 from contextlib import contextmanager
 
@@ -336,3 +337,27 @@ def test_html_formats_before_after_evidence_readably():
     finally:
         api.ENRICHERS[:] = []
     assert "100.0 GiB &rarr; 250.0 GiB (+150%)" in html and "107374182400" not in html
+
+
+def test_markdown_neutralises_injected_slack_and_github_syntax():
+    r, _ = regressed()
+    evil = "<!channel> <https://evil.example|click> `x` | *b*\n[l](https://e)"
+    r.job_name = evil
+    r.summary = evil
+    r.suspects[0].title = evil
+    r.suspects[0].fixes = [evil]
+    r.limitations = [evil]
+    r.cost.label = evil
+    r.metrics[0].name = evil
+    r.run_page_url = "https://ok.example/run/1"
+    sl = r.to_markdown("slack")
+    assert "<!channel>" not in sl and "<https://evil" not in sl and "&lt;!channel&gt;" in sl
+    assert sl.count("<") == 1 and "|Open the run>" in sl  # only the trusted run link
+    gh = r.to_markdown()
+    outside_code = re.sub(r"`[^`]*`", "", gh)  # text inside a code span is rendered literally
+    assert "<!channel>" not in gh and "\\<" in gh and "[l](https://e)" not in outside_code
+    assert all(line.replace("\\|", "").count("|") == 5 or not line.startswith("| `") for line in gh.splitlines())
+    r.run_page_url = "https://ok.example/a b|c)"
+    assert "Open the run" not in r.to_markdown()
+    r.run_page_url = "javascript:alert(1)"
+    assert "Open the run" not in r.to_markdown("slack")
