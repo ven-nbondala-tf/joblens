@@ -6,13 +6,15 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from . import narrate
+from . import narrate, narrate_llm
 from .analysis import baseline as baseline_mod
 from .analysis import compare as compare_mod
 from .analysis import statements as statements_mod
 from .analysis import steps as steps_mod
+from .collectors import billing as billing_collector
 from .collectors import clusters as clusters_collector
 from .collectors import cost as cost_collector
+from .collectors import eventlogs as eventlogs_collector
 from .collectors import jobs as jobs_collector
 from .collectors import queries as queries_collector
 from .collectors import steps as steps_collector
@@ -55,6 +57,7 @@ def _cost(target: RunSnapshot, baselines: list[RunSnapshot]) -> CostInfo:
     import statistics
 
     for key, kind, unit, label in (
+        ("cost.billed_usd", "exact", "USD", "Billed cost at list price"),
         ("cost.estimated_usd", "estimated", "USD", "Estimated cost"),
         ("cost.node_hours", "relative", "node-hours", "Compute used (node-hours, not dollars)"),
         (
@@ -76,6 +79,8 @@ def _cost(target: RunSnapshot, baselines: list[RunSnapshot]) -> CostInfo:
             text += f" ({pct:+.0f}% vs the usual)"
         if kind == "estimated":
             text += ". An estimate from your rates file, not a bill."
+        if kind == "exact":
+            text += ". DBUs at list price, before discounts and without cloud infrastructure."
         return CostInfo(
             kind=kind, label=text, value=value, baseline_value=med, pct_change=pct, unit=unit
         )
@@ -200,6 +205,11 @@ def _diagnose(
                 ("cluster events", lambda r: clusters_collector.enrich_clusters(session, r)),
                 ("query history", lambda r: queries_collector.enrich_queries(session, r)),
                 ("tracked steps", lambda r: steps_collector.enrich_steps(session, r)),
+                ("event logs", lambda r: eventlogs_collector.enrich_eventlogs(session, r)),
+                (
+                    "billing",
+                    lambda r: billing_collector.enrich_billing(session, r, is_target=r is target),
+                ),
                 ("cost", lambda r: cost_collector.enrich_cost(r, cfg)),
             ]
             for name, step in steps:
@@ -251,7 +261,7 @@ def _diagnose(
         status = "normal"
 
     flagged = [m for m in metrics if m.flagged]
-    return Report(
+    report = Report(
         job_id=int(job_id or 0),
         job_name=target.job_name,
         run_id=run_id,
@@ -272,6 +282,10 @@ def _diagnose(
         baseline_median_duration_s=base_s,
         duration_change_pct=pct,
     )
+    report.limitations = _dedupe(
+        [*report.limitations, *narrate_llm.narrate_with_llm(w, report, cfg)]
+    )
+    return report
 
 
 def diagnose(

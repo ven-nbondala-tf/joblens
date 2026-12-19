@@ -111,23 +111,38 @@ def cluster_attrs(spec: Any) -> dict[str, str]:
     return out
 
 
+def _log_dest(spec: Any) -> str | None:
+    """Cluster log delivery destination (Volumes or DBFS), or None."""
+    conf = getattr(spec, "cluster_log_conf", None)
+    for kind in ("volumes", "dbfs"):
+        dest = _val(_get(conf, kind, "destination"))
+        if dest:
+            return dest
+    return None
+
+
 def _resolve_task_compute(
     task: Any, job_clusters: dict[str, Any], environments: dict[str, Any], run_perf: str | None
-) -> tuple[str, dict[str, str], str | None]:
-    """Return (compute_kind, attrs, cluster_id) for one task."""
+) -> tuple[str, dict[str, str], str | None, str | None]:
+    """Return (compute_kind, attrs, cluster_id, log_dest) for one task."""
     cluster_id = _get(task, "cluster_instance", "cluster_id")
     new_cluster = getattr(task, "new_cluster", None)
     jc_key = getattr(task, "job_cluster_key", None)
     if new_cluster is None and jc_key and jc_key in job_clusters:
         new_cluster = job_clusters[jc_key]
     if new_cluster is not None:
-        return "classic", cluster_attrs(new_cluster), cluster_id
+        return "classic", cluster_attrs(new_cluster), cluster_id, _log_dest(new_cluster)
     existing = getattr(task, "existing_cluster_id", None)
     if existing:
-        return "classic", {"existing_cluster_id": str(existing)}, cluster_id or str(existing)
+        return (
+            "classic",
+            {"existing_cluster_id": str(existing)},
+            cluster_id or str(existing),
+            None,
+        )
     if getattr(task, "sql_task", None) is not None:
         wh = _get(task, "sql_task", "warehouse_id")
-        return "warehouse", ({"warehouse_id": str(wh)} if wh else {}), None
+        return "warehouse", ({"warehouse_id": str(wh)} if wh else {}), None, None
     attrs: dict[str, str] = {}
     env_key = getattr(task, "environment_key", None)
     if env_key and env_key in environments:
@@ -138,7 +153,7 @@ def _resolve_task_compute(
     if perf:
         attrs["performance_target"] = perf
     # No cluster of any kind on a notebook, Python or wheel task means serverless compute.
-    return "serverless", attrs, cluster_id
+    return "serverless", attrs, cluster_id, None
 
 
 def _task_snapshot(
@@ -157,7 +172,7 @@ def _task_snapshot(
     start, end = getattr(task, "start_time", None), getattr(task, "end_time", None)
     if not dur and start and end and end > start:
         dur = (end - start) / 1000.0
-    kind, attrs, cid = _resolve_task_compute(task, job_clusters, environments, run_perf)
+    kind, attrs, cid, log_dest = _resolve_task_compute(task, job_clusters, environments, run_perf)
     params: dict[str, str] = {}
     params.update(_str_map(_get(task, "notebook_task", "base_parameters")))
     rv = _get(task, "resolved_values", "notebook_task", "base_parameters")
@@ -177,6 +192,7 @@ def _task_snapshot(
         compute_kind=kind,
         compute=attrs,
         cluster_id=str(cid) if cid else None,
+        log_dest=log_dest,
         attempt=int(getattr(task, "attempt_number", 0) or 0),
         params=params,
         completed=(lcs == "TERMINATED"),

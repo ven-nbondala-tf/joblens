@@ -32,6 +32,7 @@ class TaskSnapshot:
     compute_kind: str = "unknown"  # classic | serverless | warehouse | unknown
     compute: dict[str, str] = field(default_factory=dict)
     cluster_id: str | None = None
+    log_dest: str | None = None  # cluster log delivery destination, if configured
     attempt: int = 0
     params: dict[str, str] = field(default_factory=dict)
     completed: bool = False
@@ -153,6 +154,7 @@ class Report:
     baseline_run_ids: list[int] = field(default_factory=list)
     limitations: list[str] = field(default_factory=list)
     generated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    narration: str = "template"  # template | llm (numbers verified against the analysis)
     joblens_version: str = __version__
     run_page_url: str | None = None
     duration_s: float | None = None

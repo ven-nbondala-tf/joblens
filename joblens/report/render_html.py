@@ -180,7 +180,9 @@ def render_html(r: Report, show_all_metrics: bool = False) -> str:
         parts.append(f"<h4>Limitations</h4><ul>{items}</ul>")
     parts.append(
         f'<div class="meta">joblens {escape(r.joblens_version)} &middot; baseline of '
-        f"{len(r.baseline_run_ids)} run(s) &middot; {r.generated_at:%Y-%m-%d %H:%M} UTC</div>"
+        f"{len(r.baseline_run_ids)} run(s) &middot; {r.generated_at:%Y-%m-%d %H:%M} UTC"
+        + (" &middot; summary by a language model, numbers checked" if r.narration == "llm" else "")
+        + "</div>"
     )
     parts.append("</div>")
     return "".join(parts)

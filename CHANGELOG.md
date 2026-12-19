@@ -18,3 +18,6 @@
   shows nothing when a quote survives.
 - Milestone 6: `sweep()`, `compare()`, `baseline_run_ids`, and the `joblens` command line
   (`diagnose`, `compare`, `sweep`) with documented exit codes.
+- Milestone 7: billed cost from system tables, Spark event log reading, `data_skew` and `spill`
+  rules, spill from query history, and optional language model summaries with every number
+  verified against the analysis.

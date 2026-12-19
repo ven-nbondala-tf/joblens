@@ -73,6 +73,20 @@ items below could not be confirmed without a live workspace. Each says how to ch
 | Auth | `WorkspaceClient(profile=...)` and default auth work the same as the Databricks CLI. | Run with `--profile`. |
 | Laptop use | Without Spark, table statistics and steps are skipped with a limitation, not an error. | Run `diagnose` locally. Check the limitations. |
 
+## Billing, event logs and the model summary (milestone 7)
+
+| Item | Assumption in the code | How to check |
+|---|---|---|
+| Billing join | `usage_metadata.job_run_id` equals the job run id as a string, the price join on `sku_name`, `cloud`, `usage_unit` and the usage end time returns one price per usage row, and `pricing.default` is the list price. | Compare the cost joblens shows with a manual query on `system.billing.usage` for one run. |
+| Billing lag | Rows for a run appear within hours, not days. | Diagnose a run right after it ends, then again later. |
+| Serverless job billing | Serverless job usage carries `job_run_id` too. | Check a serverless run. |
+| Log layout | Delivered logs sit at `<destination>/<cluster id>/eventlog/<cluster id>/<context id>/eventlog*`, rotated files may end in `.gz`. | List the destination after a classic run with log delivery on. |
+| Event fields | `SparkListenerTaskEnd` has `Stage ID`, `Task Info` (`Launch Time`, `Finish Time`, `Failed`, `Killed`) and `Task Metrics` (`Memory Bytes Spilled`, `Disk Bytes Spilled`). | Open one log and compare. |
+| Log reading | `files.download(...).contents` and `dbfs.open(..., read=True)` stream large files without loading them whole. | Read a log of several hundred MB. |
+| Skew thresholds | A stage needs 8 tasks and a median of 0.5 s. The rule needs a ratio of 5 and a lost time of 30 s. Spill needs 256 MiB. These are my choices. | Run on jobs you know are skewed or spilling and tune. |
+| Serving endpoint | `serving_endpoints.query(name, messages=...)` works with chat endpoints and returns `choices[0].message.content`. | Point `llm_endpoint` at a chat endpoint and print the summary. |
+| Prompt injection | A task key or setting value written by someone else cannot make an answer pass the number, link and length checks with a harmful claim. It could still bend the wording. | Name a task with instruction text and read the summary. |
+
 ## Cost (milestone 3 onward)
 
 Not started in this milestone. Items are added here as each collector is built.

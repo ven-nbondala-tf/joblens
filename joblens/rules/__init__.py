@@ -12,6 +12,7 @@ from .data_growth import data_growth
 from .queue_or_compute_wait import queue_or_compute_wait
 from .runtime_change import runtime_change
 from .small_files import small_files
+from .spark import data_skew, spill
 from .spot_instability import spot_instability
 from .statements import new_statement, performance_mode_change, statement_regression
 from .step_regression import step_regression
@@ -30,6 +31,8 @@ RULES: list[Rule] = [
     new_statement,
     performance_mode_change,
     step_regression,
+    data_skew,
+    spill,
 ]
 
 

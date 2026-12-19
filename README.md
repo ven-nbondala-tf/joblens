@@ -37,7 +37,7 @@ Run: https://<workspace>/#job/1/run/100
 
 ## Status
 
-Milestones 1 to 6 of 8 are done. What works today:
+Milestones 1 to 7 of 8 are done. What works today:
 
 - `diagnose(job_id=...)` and `diagnose(run_id=...)`, on classic, serverless and mixed jobs.
 - Comparison against the previous successful runs (median, MAD, robust z-score).
@@ -62,7 +62,10 @@ Milestones 1 to 6 of 8 are done. What works today:
 - `sweep()` to check many jobs at once, `compare()` for two chosen runs, and the `joblens`
   command line.
 
-Not built yet: event logs (`data_skew`, `spill`) and LLM narration. Serverless cost is a
+- Billed cost from the billing system tables, Spark event logs (`data_skew`, `spill` rules), and
+  an optional language model summary with every number checked.
+
+What is left is polish: docs, examples, packaging and a clean-install check. Serverless cost is a
 relative figure (compute-seconds), never dollars.
 
 ## Install
@@ -78,8 +81,8 @@ Python 3.10 or newer. Dependencies: `databricks-sdk`, `pyyaml`.
 ```python
 from joblens import diagnose
 
-diagnose(job_id=123).show()                  # latest completed run vs the previous 10 successful runs
-diagnose(run_id=98765, baseline=20).show()   # a specific run, 20 runs of history
+diagnose(job_id=123).show()  # latest completed run vs the previous 10 successful runs
+diagnose(run_id=98765, baseline=20).show()  # a specific run, 20 runs of history
 ```
 
 Authentication uses the Databricks SDK default: it works as is inside a notebook or a job, and
@@ -89,11 +92,13 @@ on a laptop it reads your profile or `DATABRICKS_*` environment variables.
 
 ```python
 r = diagnose(job_id=123)
-r.show()                       # HTML card in a notebook, text elsewhere
-r.show(all_metrics=True)       # include every compared metric
-r.to_markdown()                # GitHub flavour; r.to_markdown("slack") for Slack
-r.to_html(); r.to_json(); r.to_dict()
-r.save("team_ops.joblens_runs")                      # append one row, creates the table
+r.show()  # HTML card in a notebook, text elsewhere
+r.show(all_metrics=True)  # include every compared metric
+r.to_markdown()  # GitHub flavour; r.to_markdown("slack") for Slack
+r.to_html()
+r.to_json()
+r.to_dict()
+r.save("team_ops.joblens_runs")  # append one row, creates the table
 r.notify(slack_webhook="https://hooks.slack.com/services/...", only_if_regressed=True)
 ```
 
@@ -126,9 +131,12 @@ Add `notebooks/report.py` as the last task, with `run_if: ALL_DONE`:
 Or in code:
 
 ```python
-r = diagnose(job_id=..., run_id=..., mode="in_job", self_task_key="joblens_report",
-             warn_if_slower_pct=50)
-r.show(); r.save("team_ops.joblens_runs"); r.notify(slack_webhook=..., only_if_regressed=True)
+r = diagnose(
+    job_id=..., run_id=..., mode="in_job", self_task_key="joblens_report", warn_if_slower_pct=50
+)
+r.show()
+r.save("team_ops.joblens_runs")
+r.notify(slack_webhook=..., only_if_regressed=True)
 ```
 
 In `in_job` mode:
@@ -156,7 +164,7 @@ table is `joblens_runs` in the current catalog and schema (`JOBLENS_HISTORY_TABL
 ### Input tables and cost
 
 ```python
-r = diagnose(job_id=123, inputs=["main.sales.orders"])   # exact; needs SELECT and a Spark session
+r = diagnose(job_id=123, inputs=["main.sales.orders"])  # exact; needs SELECT and a Spark session
 ```
 
 Without `inputs`, joblens looks for a task parameter such as `input_table`, then reads the
@@ -197,10 +205,12 @@ joblens.set_run(job_id=dbutils.widgets.get("job_id"), run_id=dbutils.widgets.get
 with joblens.track("load_orders"):
     df = spark.table("main.sales.orders")
 
+
 @joblens.track("transform")
 def transform(df): ...
 
-joblens.flush()   # one write to the steps table, at the end of the task
+
+joblens.flush()  # one write to the steps table, at the end of the task
 ```
 
 - `run_id` is the id of the whole job run (`{{job.run_id}}`), the same one `diagnose` uses. Without
@@ -216,8 +226,8 @@ joblens.flush()   # one write to the steps table, at the end of the task
 ### Compare two runs
 
 ```python
-joblens.compare(baseline_run_id=111, run_id=222)        # bad run against one good run
-joblens.compare([111, 112, 113], 222)                   # against a set you choose
+joblens.compare(baseline_run_id=111, run_id=222)  # bad run against one good run
+joblens.compare([111, 112, 113], 222)  # against a set you choose
 ```
 
 With a single baseline run, confidence is capped, because one run says nothing about normal
@@ -226,10 +236,12 @@ variation. Use `diagnose` when you want the job's own recent history.
 ### Sweep
 
 ```python
-res = joblens.sweep(since="1d")            # latest run of each job you can see, started in the last day
+res = joblens.sweep(since="1d")  # latest run of each job you can see, started in the last day
 res = joblens.sweep([123, 456], only_regressed=True)
-print(res.to_text())                       # worst first
-res.regressed; res.skipped; res.errors     # reports, jobs with no recent run, jobs that failed
+print(res.to_text())  # worst first
+res.regressed
+res.skipped
+res.errors  # reports, jobs with no recent run, jobs that failed
 ```
 
 One job failing never stops the others. Each job costs one run read plus its baseline, so keep
@@ -253,6 +265,44 @@ exceeded, 64 bad usage. From a laptop there is no Spark session, so table statis
 and `save()` are unavailable there. Everything from the Jobs API, cluster events and query history
 still works.
 
+### Billed cost
+
+```python
+joblens.configure(billing_view="system.billing.usage")   # or your own view with the same columns
+```
+
+The cost then comes from the billing table for this run: DBUs times the list price, shown as
+"Billed cost at list price". It does not include discounts or cloud infrastructure cost. Billing
+rows arrive hours after a run ends, so a recent run falls back to the estimate and the report says
+so. Needs SELECT on the billing view and `system.billing.list_prices`, and a Spark session.
+
+### Skew and spill
+
+- **Spark event logs.** If the job cluster delivers logs to a Volume or DBFS path
+  (`cluster_log_conf`), joblens reads the event logs and measures, per stage, how much slower the
+  slowest task was than the typical task (`data_skew`) and how much was spilled to disk (`spill`).
+  Reading stops at 200 MB of logs per cluster and the report says so. S3 and other destinations
+  are not read.
+- **Query history.** For SQL on serverless or a warehouse, spill comes from the statement metrics
+  with no setup.
+
+### Language model summary (optional, off by default)
+
+```python
+joblens.configure(llm_endpoint="databricks-meta-llama-3-3-70b-instruct")   # a serving endpoint in your workspace
+```
+
+- The model receives only facts joblens computed: status, durations, the top three causes with
+  their confidence and evidence line. It never receives SQL text, parameter values, the job name or
+  ids, or links. Task keys and setting values from your job can appear in the evidence, so treat
+  them as part of what the endpoint sees.
+- The answer replaces the template summary only if every number in it appears in the facts, it has
+  no link or code, and it is under 700 characters. Otherwise the template stays and the report lists
+  why. The numbers therefore always come from the analysis.
+- This check does not catch a wrong claim made without numbers, such as the wrong cause named in
+  words. Read the ranked causes, not only the summary.
+- A call that takes longer than 30 seconds or fails is skipped. The default is no model.
+
 ## What each data source needs
 
 | Source | Needs | If missing |
@@ -261,6 +311,9 @@ still works.
 | Table history | SELECT on the input tables, Spark session | Table skipped, limitation added. |
 | Query history | Can View on the warehouse, or your own queries on serverless | Statement checks skipped, limitation added. |
 | Steps table | SELECT on the steps table, Spark session | Steps skipped. Silent if the table does not exist. |
+| Billing | SELECT on the billing view and `system.billing.list_prices`, Spark session | Estimate used, limitation added. |
+| Spark event logs | Read access to the cluster log destination | Skew and spill skipped. |
+| Model summary | CAN QUERY on the serving endpoint | Template summary used. |
 | Cluster events | Can Attach To or Can Manage on the cluster, classic tasks only | Events skipped, limitation added. |
 | `save()` | Permission to create or append to the table, and a Spark session | Raises, or in `in_job` mode adds a limitation. |
 | `notify()` | An https webhook URL | Raises, or in `in_job` mode adds a limitation. |

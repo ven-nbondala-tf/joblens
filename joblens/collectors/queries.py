@@ -63,6 +63,7 @@ def aggregate(queries: list[Any], store_text: bool) -> dict[str, dict[str, Any]]
                 "total_s": 0.0,
                 "compute_s": 0.0,
                 "read_bytes": 0.0,
+                "spill_bytes": 0.0,
                 "failed": 0,
                 "preview": (safe_preview(text) if store_text else None)
                 or f"{str(getattr(q, 'statement_type', '') or 'SQL')} statement {fp}",
@@ -72,6 +73,7 @@ def aggregate(queries: list[Any], store_text: bool) -> dict[str, dict[str, Any]]
         a["total_s"] += total_ms / 1000.0
         a["compute_s"] += task_ms / 1000.0
         a["read_bytes"] += float(getattr(m, "read_bytes", None) or 0)
+        a["spill_bytes"] += float(getattr(m, "spill_to_disk_bytes", None) or 0)
         a["failed"] += 1 if _status(q) == "FAILED" else 0
     return agg
 
@@ -105,6 +107,7 @@ def enrich_queries(s: Session, snap: RunSnapshot) -> list[str]:
     snap.statements = aggregate(mine, s.cfg.store_sql_text)
     snap.extras["queries.count"] = float(sum(a["count"] for a in snap.statements.values()))
     snap.extras["queries.total_s"] = sum(a["total_s"] for a in snap.statements.values())
+    snap.extras["queries.spill_bytes"] = sum(a["spill_bytes"] for a in snap.statements.values())
     snap.extras["queries.compute_s"] = sum(a["compute_s"] for a in snap.statements.values())
     limits = []
     if len(found) >= PAGE * MAX_PAGES:

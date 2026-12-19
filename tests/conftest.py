@@ -37,6 +37,7 @@ def task_dict(
     env_key: str | None = None,
     sql_warehouse: str | None = None,
     start: int = T0,
+    log_dest: str | None = None,
 ) -> dict[str, Any]:
     exec_s = max(seconds - setup_s, 0)
     t: dict[str, Any] = {
@@ -74,6 +75,8 @@ def task_dict(
             nc["runtime_engine"] = engine
         if availability:
             nc["aws_attributes"] = {"availability": availability}
+        if log_dest:
+            nc["cluster_log_conf"] = {"volumes": {"destination": log_dest}}
         t["new_cluster"] = nc
     return t
 
