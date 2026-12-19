@@ -27,7 +27,9 @@ def regressed(commit="bbb222", **kw):
 
 def normal():
     t = task_dict("load", seconds=1210, start=T0 + 10 * DAY)
-    return diagnose(run_id=TARGET_ID, client=FakeW(history(10) + [run_dict(TARGET_ID, index=10, tasks=[t])]))
+    return diagnose(
+        run_id=TARGET_ID, client=FakeW(history(10) + [run_dict(TARGET_ID, index=10, tasks=[t])])
+    )
 
 
 # --------------------------------------------------------------------------- HTML
@@ -54,13 +56,20 @@ def test_html_escapes_everything_and_blocks_script_urls():
     html = r.to_html()
     assert "<script" not in html and "<img" not in html and "<b>bold" not in html
     assert "&lt;script&gt;" in html and "&amp; more" in html
-    assert "javascript:" not in html.replace("javascript:alert(2)</li>", "")  # shown as text, never an href
+    assert "javascript:" not in html.replace(
+        "javascript:alert(2)</li>", ""
+    )  # shown as text, never an href
     assert 'href="javascript' not in html
 
 
 def test_html_has_no_external_resources_and_theme_neutral_css():
     html = regressed()[0].to_html()
-    assert "<script" not in html and " src=" not in html and "@import" not in html and "url(" not in html
+    assert (
+        "<script" not in html
+        and " src=" not in html
+        and "@import" not in html
+        and "url(" not in html
+    )
     assert "color:inherit" in html and "rgba(128,128,128" in html
     assert "background:#fff" not in html.lower() and "background:white" not in html.lower()
 
@@ -82,7 +91,11 @@ def test_html_show_all_metrics_opens_details():
 def test_markdown_github_and_slack():
     r, _ = regressed()
     gh = r.to_markdown()
-    assert gh.startswith("**joblens: job 1 nightly**") and "| Metric |" in gh and "[Open the run](" in gh
+    assert (
+        gh.startswith("**joblens: job 1 nightly**")
+        and "| Metric |" in gh
+        and "[Open the run](" in gh
+    )
     sl = r.to_markdown("slack")
     assert sl.startswith("*joblens: job 1 nightly*") and "|---" not in sl and "|Open the run>" in sl
     assert "The code changed" in gh and "No input size data" in gh
@@ -210,7 +223,9 @@ def test_notify_generic_webhook_gets_full_report():
     r, _ = regressed()
     with webhook_server() as (base, got):
         assert r.notify(webhook_url=f"{base}/generic") is True
-    assert got[0]["json"]["status"] == "regressed" and got[0]["json"]["report"]["run_id"] == TARGET_ID
+    assert (
+        got[0]["json"]["status"] == "regressed" and got[0]["json"]["report"]["run_id"] == TARGET_ID
+    )
 
 
 def test_notify_retries_once_on_429():
@@ -290,14 +305,24 @@ def test_run_report_does_everything_from_widget_strings(monkeypatch):
     sp = FakeSpark()
     secrets = {}
     with webhook_server() as (base, got):
+
         def get_secret(scope, key):
             secrets["asked"] = (scope, key)
             return f"{base}/hook"
 
-        r = run_report(job_id="", run_id=str(TARGET_ID), self_task_key="joblens_report",
-                       warn_if_slower_pct="50", baseline="10", history_table="ops.runs",
-                       slack_secret="team-ops/joblens", get_secret=get_secret, client=w, spark=sp,
-                       show=False)
+        r = run_report(
+            job_id="",
+            run_id=str(TARGET_ID),
+            self_task_key="joblens_report",
+            warn_if_slower_pct="50",
+            baseline="10",
+            history_table="ops.runs",
+            slack_secret="team-ops/joblens",
+            get_secret=get_secret,
+            client=w,
+            spark=sp,
+            show=False,
+        )
     assert r.mode == "in_job" and r.status == "regressed"
     assert secrets["asked"] == ("team-ops", "joblens")
     assert sp.saved[0][0] == "ops.runs" and got and got[0]["json"]["text"]
@@ -312,8 +337,16 @@ def test_run_report_never_raises_even_when_everything_fails():
     def bad_secret(scope, key):
         raise PermissionError("no access to secret")
 
-    r = run_report(job_id="1", run_id="2", history_table="t", slack_secret="a/b",
-                   get_secret=bad_secret, client=Dead(), spark=FakeSpark(fail=True), show=False)
+    r = run_report(
+        job_id="1",
+        run_id="2",
+        history_table="t",
+        slack_secret="a/b",
+        get_secret=bad_secret,
+        client=Dead(),
+        spark=FakeSpark(fail=True),
+        show=False,
+    )
     assert r.limitations and r.run_id == 2
 
 
@@ -356,7 +389,10 @@ def test_markdown_neutralises_injected_slack_and_github_syntax():
     gh = r.to_markdown()
     outside_code = re.sub(r"`[^`]*`", "", gh)  # text inside a code span is rendered literally
     assert "<!channel>" not in gh and "\\<" in gh and "[l](https://e)" not in outside_code
-    assert all(line.replace("\\|", "").count("|") == 5 or not line.startswith("| `") for line in gh.splitlines())
+    assert all(
+        line.replace("\\|", "").count("|") == 5 or not line.startswith("| `")
+        for line in gh.splitlines()
+    )
     r.run_page_url = "https://ok.example/a b|c)"
     assert "Open the run" not in r.to_markdown()
     r.run_page_url = "javascript:alert(1)"

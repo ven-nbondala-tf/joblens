@@ -42,7 +42,10 @@ def task_dict(
     t: dict[str, Any] = {
         "task_key": key,
         "run_id": abs(hash((key, start))) % 10**9,
-        "state": {"life_cycle_state": state, "result_state": "SUCCESS" if state == "TERMINATED" else None},
+        "state": {
+            "life_cycle_state": state,
+            "result_state": "SUCCESS" if state == "TERMINATED" else None,
+        },
         "start_time": start,
         "setup_duration": int(setup_s * 1000),
         "execution_duration": int(exec_s * 1000),
@@ -91,8 +94,11 @@ def run_dict(
 ) -> dict[str, Any]:
     start = T0 + index * DAY
     tasks = tasks if tasks is not None else [task_dict("load", start=start)]
-    total = wall_s if wall_s is not None else queue_s + sum(
-        (t.get("setup_duration", 0) + t.get("execution_duration", 0)) / 1000 for t in tasks
+    total = (
+        wall_s
+        if wall_s is not None
+        else queue_s
+        + sum((t.get("setup_duration", 0) + t.get("execution_duration", 0)) / 1000 for t in tasks)
     )
     d: dict[str, Any] = {
         "run_id": run_id,
@@ -108,15 +114,21 @@ def run_dict(
         d["end_time"] = start + int(total * 1000)
         d["run_duration"] = int(total * 1000)
     if commit:
-        d["git_source"] = {"git_url": git_url, "git_provider": "gitHub", "git_branch": "main",
-                           "git_snapshot": {"used_commit": commit}}
+        d["git_source"] = {
+            "git_url": git_url,
+            "git_provider": "gitHub",
+            "git_branch": "main",
+            "git_snapshot": {"used_commit": commit},
+        }
     if params:
         d["job_parameters"] = [{"name": k, "value": v} for k, v in params.items()]
     return d
 
 
 class FakeJobs:
-    def __init__(self, runs: list[dict[str, Any]], name: str = "nightly", deny: set[str] | None = None):
+    def __init__(
+        self, runs: list[dict[str, Any]], name: str = "nightly", deny: set[str] | None = None
+    ):
         self.runs = {r["run_id"]: r for r in runs}
         self.name = name
         self.deny = deny or set()
@@ -137,8 +149,14 @@ class FakeJobs:
             raise KeyError(f"RESOURCE_DOES_NOT_EXIST: run {run_id}")
         return jobs.Run.from_dict(self.runs[run_id])
 
-    def list_runs(self, job_id: int | None = None, completed_only: bool | None = None,
-                  start_time_from: int | None = None, limit: int | None = None, **_: Any) -> Any:
+    def list_runs(
+        self,
+        job_id: int | None = None,
+        completed_only: bool | None = None,
+        start_time_from: int | None = None,
+        limit: int | None = None,
+        **_: Any,
+    ) -> Any:
         self._check("list_runs")
         rows = [r for r in self.runs.values() if job_id is None or r.get("job_id") == job_id]
         if completed_only:
@@ -166,7 +184,9 @@ def history(
     for i in range(n):
         s = base_s + jitter[i % len(jitter)]
         kw2 = dict(kw)
-        tasks = kw2.pop("tasks_fn", lambda i, s: [task_dict("load", seconds=s, start=T0 + i * DAY)])(i, s)
+        tasks = kw2.pop(
+            "tasks_fn", lambda i, s: [task_dict("load", seconds=s, start=T0 + i * DAY)]
+        )(i, s)
         out.append(run_dict(i + 1, index=i, tasks=tasks, **kw2))
     return out
 

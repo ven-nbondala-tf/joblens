@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..config import Config
-from ..models import MetricDiff, RunSnapshot, Suspect
+from ..models import MetricDiff, RunSnapshot, StatementDiff, Suspect
 
 COMPUTE_SETTINGS = ("node_type", "driver_node_type", "workers", "photon", "availability")
 RUNTIME_SETTINGS = ("spark_version", "environment_version")
@@ -20,6 +20,7 @@ class Ctx:
     cfg: Config
     mode: str = "adhoc"
     low_history: bool = False
+    statements: list[StatementDiff] = field(default_factory=list)
     _by_name: dict[str, MetricDiff] = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:

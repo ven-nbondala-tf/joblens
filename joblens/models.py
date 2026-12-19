@@ -62,6 +62,8 @@ class RunSnapshot:
     # Numbers and labels added by optional collectors (tables, queries, ...).
     extras: dict[str, float] = field(default_factory=dict)
     attrs: dict[str, str] = field(default_factory=dict)
+    # fingerprint -> {count, total_s, compute_s, read_bytes, failed, preview} (query history)
+    statements: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def task(self, key: str) -> TaskSnapshot | None:
         for t in self.tasks:

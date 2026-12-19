@@ -67,31 +67,52 @@ def test_in_job_survives_a_client_that_cannot_be_built(monkeypatch):
 def test_in_job_compares_only_finished_tasks_and_excludes_itself():
     def tasks(i, s_load, s_xform, report_state="TERMINATED"):
         st = T0 + i * DAY
-        return [task_dict("load", seconds=s_load, start=st), task_dict("transform", seconds=s_xform, start=st),
-                task_dict("joblens_report", seconds=20, state=report_state, start=st)]
+        return [
+            task_dict("load", seconds=s_load, start=st),
+            task_dict("transform", seconds=s_xform, start=st),
+            task_dict("joblens_report", seconds=20, state=report_state, start=st),
+        ]
 
     runs = [run_dict(i + 1, index=i, tasks=tasks(i, 600 + (i % 3) * 5, 600)) for i in range(8)]
-    live = run_dict(TARGET_ID, index=8, life_cycle="RUNNING", result=None,
-                    tasks=tasks(8, 1500, 620, report_state="RUNNING"))
-    r = diagnose(run_id=TARGET_ID, client=FakeW(runs + [live]), mode="in_job",
-                 self_task_key="joblens_report")
+    live = run_dict(
+        TARGET_ID,
+        index=8,
+        life_cycle="RUNNING",
+        result=None,
+        tasks=tasks(8, 1500, 620, report_state="RUNNING"),
+    )
+    r = diagnose(
+        run_id=TARGET_ID, client=FakeW(runs + [live]), mode="in_job", self_task_key="joblens_report"
+    )
     names = {m.name for m in r.metrics}
     assert "wall_s" not in names and "tasks_total_s" in names
     assert not any("joblens_report" in n for n in names)
     assert r.status == "regressed"
-    assert r.duration_s == pytest.approx(2120, abs=2) and r.baseline_median_duration_s == pytest.approx(1210, abs=20)
+    assert r.duration_s == pytest.approx(
+        2120, abs=2
+    ) and r.baseline_median_duration_s == pytest.approx(1210, abs=20)
 
 
 def test_in_job_with_no_finished_task_says_so():
-    live = run_dict(TARGET_ID, index=10, life_cycle="RUNNING", result=None,
-                    tasks=[task_dict("load", state="RUNNING", start=T0 + 10 * DAY)])
+    live = run_dict(
+        TARGET_ID,
+        index=10,
+        life_cycle="RUNNING",
+        result=None,
+        tasks=[task_dict("load", state="RUNNING", start=T0 + 10 * DAY)],
+    )
     r = diagnose(run_id=TARGET_ID, client=FakeW(history(5) + [live]), mode="in_job")
     assert any("No task has finished" in x for x in r.limitations)
 
 
 def test_adhoc_on_a_live_run_notes_it():
-    live = run_dict(TARGET_ID, index=10, life_cycle="RUNNING", result=None,
-                    tasks=[task_dict("load", seconds=2400, start=T0 + 10 * DAY)])
+    live = run_dict(
+        TARGET_ID,
+        index=10,
+        life_cycle="RUNNING",
+        result=None,
+        tasks=[task_dict("load", seconds=2400, start=T0 + 10 * DAY)],
+    )
     r = diagnose(run_id=TARGET_ID, client=FakeW(history(8) + [live]))
     assert any("still in progress" in x for x in r.limitations)
 

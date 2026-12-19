@@ -11,3 +11,5 @@
   `notebooks/report.py`.
 - Milestone 3: Delta table statistics, cluster events, node-hour and rate-file cost, and the
   `small_files`, `runtime_change` and `spot_instability` rules.
+- Milestone 4: query history collector, SQL fingerprints, compute-seconds, statement diffs, and the
+  `statement_regression`, `new_statement` and `performance_mode_change` rules.

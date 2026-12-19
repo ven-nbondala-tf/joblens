@@ -9,9 +9,11 @@ from typing import Any
 from . import narrate
 from .analysis import baseline as baseline_mod
 from .analysis import compare as compare_mod
+from .analysis import statements as statements_mod
 from .collectors import clusters as clusters_collector
 from .collectors import cost as cost_collector
 from .collectors import jobs as jobs_collector
+from .collectors import queries as queries_collector
 from .collectors import tables as tables_collector
 from .config import Config, get_config
 from .errors import JoblensError
@@ -53,6 +55,12 @@ def _cost(target: RunSnapshot, baselines: list[RunSnapshot]) -> CostInfo:
     for key, kind, unit, label in (
         ("cost.estimated_usd", "estimated", "USD", "Estimated cost"),
         ("cost.node_hours", "relative", "node-hours", "Compute used (node-hours, not dollars)"),
+        (
+            "queries.compute_s",
+            "relative",
+            "compute-seconds",
+            "SQL compute used (task seconds, not dollars)",
+        ),
     ):
         if key not in target.extras:
             continue
@@ -60,7 +68,7 @@ def _cost(target: RunSnapshot, baselines: list[RunSnapshot]) -> CostInfo:
         value = target.extras[key]
         med = statistics.median(base) if base else None
         pct = ((value - med) / med * 100.0) if med else None
-        shown = f"${value:,.2f}" if unit == "USD" else f"{value:,.2f} node-hours"
+        shown = f"${value:,.2f}" if unit == "USD" else f"{value:,.2f} {unit.replace('-', ' ')}"
         text = f"{label}: {shown}"
         if pct is not None:
             text += f" ({pct:+.0f}% vs the usual)"
@@ -172,6 +180,7 @@ def _diagnose(
             steps: list[tuple[str, Callable[[RunSnapshot], list[str]]]] = [
                 ("table statistics", lambda r: tables_collector.enrich_tables(session, r)),
                 ("cluster events", lambda r: clusters_collector.enrich_clusters(session, r)),
+                ("query history", lambda r: queries_collector.enrich_queries(session, r)),
                 ("cost", lambda r: cost_collector.enrich_cost(r, cfg)),
             ]
             for name, step in steps:
@@ -194,7 +203,10 @@ def _diagnose(
             "No input size data was available, so data growth and file counts could not be checked."
         )
 
-    ctx = Ctx(target, baselines, metrics, cfg, mode=mode, low_history=low_history)
+    stmt_diffs = statements_mod.diff_statements(target, baselines, cfg)
+    ctx = Ctx(
+        target, baselines, metrics, cfg, mode=mode, low_history=low_history, statements=stmt_diffs
+    )
     suspects, lim = run_rules(ctx)
     limits += lim
 
@@ -223,6 +235,7 @@ def _diagnose(
         summary=narrate.summarize(status, pct, target_s, base_s, suspects, flagged, low_history),
         suspects=suspects,
         metrics=metrics,
+        statements=stmt_diffs,
         cost=_cost(target, baselines),
         baseline_run_ids=[b.run_id for b in baselines],
         limitations=_dedupe(limits),

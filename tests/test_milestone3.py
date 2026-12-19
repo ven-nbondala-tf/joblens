@@ -74,9 +74,7 @@ class W(FakeW):
 
         class Clusters:
             def events(self, cluster_id, start_time=None, end_time=None, **kw):
-                return iter(
-                    e for e in outer._events if start_time <= e.timestamp <= end_time
-                )
+                return iter(e for e in outer._events if start_time <= e.timestamp <= end_time)
 
         self.clusters = Clusters()
         self.workspace = NS(export=lambda *a, **k: (_ for _ in ()).throw(PermissionError("no")))
@@ -91,8 +89,10 @@ def slow_target(**kw):
 
 
 def test_parse_source_finds_qualified_tables_only():
-    src = "-- from fake.ignored.t\nSELECT * FROM main.sales.orders o JOIN `main`.`dim`.`cust` c\n" \
-          "df = spark.read.table('main.raw.events')\nselect * from local_view"
+    src = (
+        "-- from fake.ignored.t\nSELECT * FROM main.sales.orders o JOIN `main`.`dim`.`cust` c\n"
+        "df = spark.read.table('main.raw.events')\nselect * from local_view"
+    )
     assert tables.parse_source(src) == ["main.sales.orders", "main.dim.cust", "main.raw.events"]
 
 
@@ -142,8 +142,15 @@ def test_input_discovery_failures_are_limitations_not_errors():
 
 def test_runtime_change_rule():
     runs = history(10) + [
-        run_dict(TARGET, index=10, tasks=[task_dict("load", seconds=2400, start=T0 + 10 * DAY,
-                                                    spark_version="16.4.x-scala2.12")])
+        run_dict(
+            TARGET,
+            index=10,
+            tasks=[
+                task_dict(
+                    "load", seconds=2400, start=T0 + 10 * DAY, spark_version="16.4.x-scala2.12"
+                )
+            ],
+        )
     ]
     r = diagnose(run_id=TARGET, client=W(runs))
     s = next(x for x in r.suspects if x.rule == "runtime_change")
@@ -155,8 +162,11 @@ def _node_lost(ts, spot=True):
         type=NS(value="NODES_LOST"),
         timestamp=ts,
         details=NS(
-            reason=NS(code=NS(value="INSTANCE_UNREACHABLE"), type=None,
-                      parameters={"info": "spot instance preempted" if spot else "unreachable"})
+            reason=NS(
+                code=NS(value="INSTANCE_UNREACHABLE"),
+                type=None,
+                parameters={"info": "spot instance preempted" if spot else "unreachable"},
+            )
         ),
     )
 
@@ -175,8 +185,14 @@ def test_event_summary_and_time_weighted_workers():
 
     c, steps = summarize_events([_node_lost(10), resize(1000, 8), resize(3000, 4)])
     assert c["nodes_lost"] == 1 and c["spot_preemptions"] == 1 and steps == [(1000, 8), (3000, 4)]
-    t = TaskSnapshot(task_key="a", start_ms=0, end_ms=4000, duration_s=4.0,
-                     compute={"workers": "fixed 4"}, compute_kind="classic")
+    t = TaskSnapshot(
+        task_key="a",
+        start_ms=0,
+        end_ms=4000,
+        duration_s=4.0,
+        compute={"workers": "fixed 4"},
+        compute_kind="classic",
+    )
     # 4 workers for 1s, 8 for 2s, 4 for 1s
     assert avg_workers(t, steps) == (4 * 1000 + 8 * 2000 + 4 * 1000) / 4000
 
@@ -209,12 +225,17 @@ def test_missing_price_and_bad_rates_file_degrade_gracefully(tmp_path):
     f.write_text("node_types:\n  m5.large: 0.1\n")
     r = diagnose(run_id=TARGET, client=W(history(10) + [slow_target()]), rates_file=str(f))
     assert r.cost.kind == "relative" and any("no price" in x for x in r.limitations)
-    r2 = diagnose(run_id=TARGET, client=W(history(10) + [slow_target()]), rates_file=str(tmp_path / "no.yaml"))
+    r2 = diagnose(
+        run_id=TARGET, client=W(history(10) + [slow_target()]), rates_file=str(tmp_path / "no.yaml")
+    )
     assert r2.cost.kind == "relative" and any("rates file" in x for x in r2.limitations)
 
 
 def test_serverless_run_has_no_cost_yet():
-    runs = history(10, tasks_fn=lambda i, s: [task_dict("load", seconds=s, serverless=True, start=T0 + i * DAY)])
+    runs = history(
+        10,
+        tasks_fn=lambda i, s: [task_dict("load", seconds=s, serverless=True, start=T0 + i * DAY)],
+    )
     t = task_dict("load", seconds=2400, serverless=True, start=T0 + 10 * DAY)
     r = diagnose(run_id=TARGET, client=W(runs + [run_dict(TARGET, index=10, tasks=[t])]))
     assert r.cost.kind == "none"

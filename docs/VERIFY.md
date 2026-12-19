@@ -42,6 +42,17 @@ items below could not be confirmed without a live workspace. Each says how to ch
 | Workspace export | `workspace.export(path, SOURCE)` returns base64 content for notebooks, and Git-folder notebooks are exportable. | Run discovery on a task with no `inputs`. |
 | Cost | Node-hours are a relative measure only, and ignore DBUs, photon and discounts. | Compare with the billing system table. |
 
+## Query history (milestone 4)
+
+| Item | Assumption in the code | How to check |
+|---|---|---|
+| Which statements the API lists | `query_history.list` returns statements run by jobs on serverless compute (notebook SQL, `spark.sql`) as well as on SQL warehouses. This is the biggest unknown: it may list warehouse queries only. | Run a serverless notebook job that executes `spark.sql`, then call `w.query_history.list` for that time window and look for it. If missing, the system table `system.query.history` is the source to use instead. |
+| Run matching | `query_source.job_info.job_run_id` or `job_task_run_id` equals the job run id or the task run id of the run. | Print `query_source` for a statement of a known run. |
+| Metrics | `task_total_time_ms` is filled when `include_metrics=True`, and is a fair proxy for compute used. | Compare with the query profile. |
+| Visibility | A user sees only their own statements unless they have Can View on the warehouse. | Run as a non-owner. |
+| Page size | 250 per page, at most 8 pages per run. | Run a job with more than 2000 statements. |
+| Fingerprints | Dropping literals and collapsing lists is enough to match the same statement across runs. Statements that embed generated names (for example a temp view per run) still differ, and show up as new. | Diagnose a job with dynamic table names. |
+
 ## Cost (milestone 3 onward)
 
 Not started in this milestone. Items are added here as each collector is built.

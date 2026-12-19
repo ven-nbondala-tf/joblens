@@ -35,7 +35,13 @@ def test_missing_optional_fields_never_raise():
 
 
 def test_sql_task_is_warehouse_and_existing_cluster_is_classic():
-    d = run_dict(1, tasks=[task_dict("q", sql_warehouse="abc123"), {"task_key": "e", "existing_cluster_id": "c-1"}])
+    d = run_dict(
+        1,
+        tasks=[
+            task_dict("q", sql_warehouse="abc123"),
+            {"task_key": "e", "existing_cluster_id": "c-1"},
+        ],
+    )
     snap = jc.snapshot_run(jobs.Run.from_dict(d))
     assert snap.task("q").compute_kind == "warehouse"
     assert snap.task("e").compute_kind == "classic"
@@ -43,7 +49,12 @@ def test_sql_task_is_warehouse_and_existing_cluster_is_classic():
 
 
 def test_in_progress_run_flags():
-    d = run_dict(2, life_cycle="RUNNING", result=None, tasks=[task_dict("a"), task_dict("b", state="RUNNING")])
+    d = run_dict(
+        2,
+        life_cycle="RUNNING",
+        result=None,
+        tasks=[task_dict("a"), task_dict("b", state="RUNNING")],
+    )
     snap = jc.snapshot_run(jobs.Run.from_dict(d))
     assert snap.in_progress
     assert [t.completed for t in snap.tasks] == [True, False]
@@ -52,11 +63,16 @@ def test_in_progress_run_flags():
 def test_environment_version_from_job_definition():
     d = run_dict(3, tasks=[task_dict("s", serverless=True, env_key="e1")])
     snap = jc.snapshot_run(jobs.Run.from_dict(d))
-    job = jobs.Job.from_dict({
-        "job_id": 1,
-        "settings": {"name": "x", "environments": [{"environment_key": "e1", "spec": {"environment_version": "4"}}],
-                     "tasks": [{"task_key": "s", "environment_key": "e1"}]},
-    })
+    job = jobs.Job.from_dict(
+        {
+            "job_id": 1,
+            "settings": {
+                "name": "x",
+                "environments": [{"environment_key": "e1", "spec": {"environment_version": "4"}}],
+                "tasks": [{"task_key": "s", "environment_key": "e1"}],
+            },
+        }
+    )
     jc._apply_job_environments(snap, job)
     assert snap.task("s").compute["environment_version"] == "4"
 

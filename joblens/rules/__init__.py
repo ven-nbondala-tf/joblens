@@ -13,6 +13,7 @@ from .queue_or_compute_wait import queue_or_compute_wait
 from .runtime_change import runtime_change
 from .small_files import small_files
 from .spot_instability import spot_instability
+from .statements import new_statement, performance_mode_change, statement_regression
 
 log = logging.getLogger("joblens")
 
@@ -24,6 +25,9 @@ RULES: list[Rule] = [
     small_files,
     runtime_change,
     spot_instability,
+    statement_regression,
+    new_statement,
+    performance_mode_change,
 ]
 
 

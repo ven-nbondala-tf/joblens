@@ -37,7 +37,7 @@ Run: https://<workspace>/#job/1/run/100
 
 ## Status
 
-Milestones 1 to 3 of 8 are done. What works today:
+Milestones 1 to 4 of 8 are done. What works today:
 
 - `diagnose(job_id=...)` and `diagnose(run_id=...)`, on classic, serverless and mixed jobs.
 - Comparison against the previous successful runs (median, MAD, robust z-score).
@@ -53,8 +53,12 @@ Milestones 1 to 3 of 8 are done. What works today:
   (lost nodes, spot preemptions, failed scale-ups, init script time), and cost.
 - Rules `small_files`, `runtime_change` and `spot_instability`, on top of the first four.
 
-Not built yet: `track()`, `sweep()`, the CLI, serverless query history, event logs and LLM
-narration. Serverless runs have no cost figure yet.
+- SQL statements from query history, fingerprinted so the same statement is compared across
+  runs, with elapsed time and compute-seconds. Rules `statement_regression`, `new_statement` and
+  `performance_mode_change`.
+
+Not built yet: `track()`, `sweep()`, the CLI, event logs and LLM narration. Serverless cost is a
+relative figure (compute-seconds), never dollars.
 
 ## Install
 
@@ -166,12 +170,23 @@ node_types:
 `diagnose(..., rates_file="rates.yaml")` then reports an estimate, labelled as an estimate.
 Pass `collectors=False` to skip all optional sources.
 
+### SQL statements
+
+For tasks on serverless compute or a SQL warehouse, joblens lists the statements the run issued
+(through the query history API, matched to the run by job run id) and fingerprints them: case,
+whitespace, comments, literals and `IN (...)` or `VALUES` lists are ignored, so
+`WHERE d = '2026-01-01'` and `WHERE d = '2026-01-02'` are the same statement. Each statement is
+compared with the same statement in earlier runs. The report shows regressed and new statements.
+The statement text is not stored or shown unless you set `store_sql_text=True`. Even then it is
+the normalized text with literals removed.
+
 ## What each data source needs
 
 | Source | Needs | If missing |
 |---|---|---|
 | Jobs API | Can View on the job | The report says which call was denied. |
 | Table history | SELECT on the input tables, Spark session | Table skipped, limitation added. |
+| Query history | Can View on the warehouse, or your own queries on serverless | Statement checks skipped, limitation added. |
 | Cluster events | Can Attach To or Can Manage on the cluster, classic tasks only | Events skipped, limitation added. |
 | `save()` | Permission to create or append to the table, and a Spark session | Raises, or in `in_job` mode adds a limitation. |
 | `notify()` | An https webhook URL | Raises, or in `in_job` mode adds a limitation. |

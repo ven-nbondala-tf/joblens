@@ -63,7 +63,11 @@ def test_cluster_config_change_reducing_workers():
     top = r.suspects[0]
     assert top.rule == "cluster_config_change"
     change = top.evidence["changes"][0]
-    assert (change["before"], change["after"], change["reduces_capacity"]) == ("fixed 4", "fixed 2", True)
+    assert (change["before"], change["after"], change["reduces_capacity"]) == (
+        "fixed 4",
+        "fixed 2",
+        True,
+    )
     assert top.confidence == pytest.approx(0.85)
 
 
@@ -138,11 +142,25 @@ def test_warn_threshold_marks_smaller_slowdowns_as_regressed():
 
 def test_serverless_and_classic_detected_per_task():
     runs = [
-        run_dict(i + 1, index=i, tasks=[task_dict("a", seconds=600, start=T0 + i * DAY),
-                                        task_dict("b", seconds=600, serverless=True, start=T0 + i * DAY)])
+        run_dict(
+            i + 1,
+            index=i,
+            tasks=[
+                task_dict("a", seconds=600, start=T0 + i * DAY),
+                task_dict("b", seconds=600, serverless=True, start=T0 + i * DAY),
+            ],
+        )
         for i in range(6)
     ]
-    runs.append(run_dict(TARGET_ID, index=6, tasks=[task_dict("a", seconds=600, start=T0 + 6 * DAY),
-                                                    task_dict("b", seconds=600, serverless=True, start=T0 + 6 * DAY)]))
+    runs.append(
+        run_dict(
+            TARGET_ID,
+            index=6,
+            tasks=[
+                task_dict("a", seconds=600, start=T0 + 6 * DAY),
+                task_dict("b", seconds=600, serverless=True, start=T0 + 6 * DAY),
+            ],
+        )
+    )
     r = diagnose(run_id=TARGET_ID, client=FakeW(runs))
     assert r.compute_type == "mixed"
