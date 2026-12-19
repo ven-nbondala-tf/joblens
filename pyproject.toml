@@ -1,16 +1,24 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "joblens"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Explain why a Databricks job run got slower or more expensive."
 readme = "README.md"
 requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Nagaraju Bondala" }]
 keywords = ["databricks", "jobs", "performance", "observability", "data-engineering"]
 classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Operating System :: OS Independent",
+  "Topic :: Software Development :: Debuggers",
+  "Topic :: System :: Monitoring",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
@@ -23,12 +31,16 @@ dependencies = ["databricks-sdk>=0.55", "pyyaml>=6"]
 [project.urls]
 Homepage = "https://github.com/ven-nbondala-tf/joblens"
 Issues = "https://github.com/ven-nbondala-tf/joblens/issues"
+Changelog = "https://github.com/ven-nbondala-tf/joblens/blob/main/CHANGELOG.md"
 
 [project.scripts]
 joblens = "joblens.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "ruff", "mypy", "types-PyYAML", "build"]
+dev = ["pytest", "pytest-cov", "ruff", "mypy", "types-PyYAML", "build", "twine"]
+
+[tool.setuptools.dynamic]
+version = { attr = "joblens.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["joblens*"]

@@ -1,0 +1,47 @@
+# Publish to PyPI when a GitHub release is published.
+#
+# One-time setup (no API token is stored anywhere):
+#   1. On pypi.org: Your account > Publishing > Add a pending publisher.
+#      Project: joblens. Owner: ven-nbondala-tf. Repository: joblens.
+#      Workflow: publish.yml. Environment: pypi.
+#   2. In this repo: Settings > Environments > New environment "pypi". Optionally require a
+#      reviewer, so nothing is published without a second click.
+#   3. Bump `__version__` in joblens/__init__.py, update CHANGELOG.md, then create
+#      a release with a tag such as v0.1.0. This workflow builds, checks and uploads it.
+name: publish
+on:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build twine
+      - name: Check the tag matches the package version
+        run: |
+          v=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' joblens/__init__.py)
+          test "v$v" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != v$v"; exit 1; }
+      - run: python -m build
+      - run: twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write   # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

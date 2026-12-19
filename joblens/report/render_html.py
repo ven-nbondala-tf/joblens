@@ -156,7 +156,7 @@ def render_html(r: Report, show_all_metrics: bool = False) -> str:
     parts.append(f'<div class="ids">{ids}</div>')
     parts.append(
         f'<div class="v"><span class="dot" style="background:{colour}"></span>'
-        f"<b>{escape(label)}</b> &mdash; {escape(r.headline)}</div>"
+        f"<b>{escape(label)}:</b> {escape(r.headline)}</div>"
     )
     parts.append(_stats(r))
     parts.append(f"<p>{escape(r.summary)}</p>")

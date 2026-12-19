@@ -92,9 +92,7 @@ def discover_inputs(s: Session, snap: RunSnapshot) -> tuple[list[InputTable], li
             found.setdefault(n.lower(), InputTable(n, "low"))
     if unreadable:
         more = f" and {len(unreadable) - 1} more" if len(unreadable) > 1 else ""
-        limits.append(
-            f"Could not read the source of {unreadable[0]}{more} to find input tables."
-        )
+        limits.append(f"Could not read the source of {unreadable[0]}{more} to find input tables.")
     if found:
         limits.append(
             "Input tables were guessed from the notebook source and may be incomplete. "

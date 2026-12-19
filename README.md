@@ -7,13 +7,13 @@ usually doesn't, until someone notices the bill or a downstream dashboard is lat
 a run with that job's own recent runs and tells you what changed, how sure it is, and what to try
 next.
 
-![A joblens report for a job that got slower after a code change](docs/images/code-change-light.png)
+![A joblens report for a job that got slower after a code change](https://raw.githubusercontent.com/ven-nbondala-tf/joblens/main/docs/images/code-change-light.png)
 
 <sub>Sample report rendered from an offline scenario (`scripts/render_samples.py`). The job, ids
-and numbers are made up. [Dark theme](docs/images/code-change-dark.png) ·
-[two possible causes](docs/images/mixed-causes-light.png) ·
-[serverless SQL](docs/images/serverless-statement-light.png) ·
-[normal run](docs/images/normal-light.png)</sub>
+and numbers are made up. [Dark theme](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/code-change-dark.png) ·
+[two possible causes](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/mixed-causes-light.png) ·
+[serverless SQL](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/serverless-statement-light.png) ·
+[normal run](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/normal-light.png)</sub>
 
 ## Contents
 
@@ -30,11 +30,13 @@ and numbers are made up. [Dark theme](docs/images/code-change-dark.png) ·
 - [What it can and cannot tell you](#what-it-can-and-cannot-tell-you)
 - [Configuration](#configuration)
 - [Develop](#develop)
+- [License](#license)
 
 ## Install
 
-joblens is not on PyPI yet. Install it from GitHub, or build a wheel and put it in a Unity Catalog
-volume so every cluster can use it.
+joblens is not on PyPI yet (publishing is set up in `.github/workflows/publish.yml` and runs on
+the first release). Until then, install it from GitHub, or build a wheel and put it in a Unity
+Catalog volume so every cluster can use it.
 
 ```bash
 pip install "git+https://github.com/ven-nbondala-tf/joblens.git"
@@ -55,13 +57,21 @@ is only used, when present, for table statistics, tracked steps, billing and `sa
 
 ## Quick start
 
-In any Databricks notebook:
+In any Databricks notebook, install it in the first cell (this restarts Python), then run it
+in the next:
+
+```python
+%pip install "git+https://github.com/ven-nbondala-tf/joblens.git"
+```
 
 ```python
 from joblens import diagnose
 
-diagnose(job_id=123).show()
+diagnose(job_id=123).show()   # 123 is the job id from the job's URL: .../jobs/123
 ```
+
+Installing from GitHub needs the cluster to reach github.com. If it cannot, use the wheel in a
+volume (see [Install](#install)).
 
 That compares the job's latest completed run with its previous 10 successful runs and shows the
 report. Inside Databricks you are already signed in. On a laptop joblens uses your Databricks CLI
@@ -104,6 +114,8 @@ diagnose(job_id=None, run_id=None, *, baseline=None, baseline_since=None, match_
 | `billing_view` | Billing table or view for billed cost. | `billing_view="system.billing.usage"` |
 | `store_sql_text` | Show normalized SQL text (literals removed) instead of a statement type and id. | `store_sql_text=True` |
 | `llm_endpoint` | Serving endpoint that rewrites the summary. Off by default. | `llm_endpoint="databricks-meta-llama-3-3-70b-instruct"` |
+| `warehouse_id` | SQL warehouse used to read system tables when there is no Spark session (a laptop or CI). | `warehouse_id="1234abcd5678ef90"` |
+| `query_history_view` | Where to read SQL statements from (default `system.query.history`). | `query_history_view="ops.query_history_v"` |
 | `client`, `spark` | Pass your own `WorkspaceClient` or `SparkSession`. Normally not needed. | `client=WorkspaceClient(profile="prod")` |
 
 Any [setting](#configuration) can also be passed this way for one call.
@@ -131,7 +143,7 @@ Most likely cause
     3. Re-run the previous commit on the same input to confirm the change is the cause.
 ```
 
-The full sample is in [docs/samples/code-change.txt](docs/samples/code-change.txt). How to read it:
+The full sample is in [docs/samples/code-change.txt](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/samples/code-change.txt). How to read it:
 
 - **Usual** is the median of the earlier runs, not the average, so one bad night does not move it.
 - **Slower than usual** means the change is outside the job's normal run-to-run variation, and at
@@ -159,7 +171,7 @@ r.raise_if_slower(50)          # raise if 50 percent or more slower
 
 ## Run it as the last task of a job
 
-Import [`notebooks/report.py`](notebooks/report.py) into your workspace (for example
+Import [`notebooks/report.py`](https://github.com/ven-nbondala-tf/joblens/blob/main/notebooks/report.py) into your workspace (for example
 `/Workspace/Shared/joblens/report`) and add it as the last task, with `run_if: ALL_DONE` so it runs
 even when an earlier task fails:
 
@@ -178,7 +190,7 @@ even when an earlier task fails:
       slack_secret: team-ops/joblens-slack-webhook    # <secret scope>/<key>
 ```
 
-A full bundle fragment is in [examples/demo_in_job_task.yml](examples/demo_in_job_task.yml). The
+A full bundle fragment is in [examples/demo_in_job_task.yml](https://github.com/ven-nbondala-tf/joblens/blob/main/examples/demo_in_job_task.yml). The
 same thing in code:
 
 ```python
@@ -259,6 +271,7 @@ joblens diagnose --run-id 456 --fail-if-slower 50                # exit code 2 i
 joblens compare 111 222
 joblens sweep --since 1d --only-regressed --fail-on-regression
 joblens diagnose --job-id 123 --profile prod
+joblens diagnose --job-id 123 --warehouse-id <id> --billing-view system.billing.usage
 ```
 
 Exit codes: 0 success, 1 error (no auth, unknown run), 2 a threshold you set was exceeded, 64 bad
@@ -295,9 +308,9 @@ overwrite.
 
 ### SQL statements
 
-For serverless and SQL warehouse tasks joblens reads the statements the run issued and matches each one with the same statement in earlier runs. Literals, `IN (...)` lists,
-case and comments are ignored, so `WHERE d = '2026-01-01'` and `WHERE d = '2026-01-02'` are the
-same statement. Statement text is not stored or shown unless you set `store_sql_text=True`, and
+For serverless and SQL warehouse tasks joblens reads the statements the run issued and matches
+each one with the same statement in earlier runs. Literals, `IN (...)` lists, case and comments
+are ignored, so `WHERE d = '2026-01-01'` and `WHERE d = '2026-01-02'` are the same statement. Statement text is not stored or shown unless you set `store_sql_text=True`, and
 even then literals are removed.
 
 Where the statements come from:
@@ -305,6 +318,8 @@ Where the statements come from:
 1. **`system.query.history`** (preferred). In a notebook or job joblens reads it with Spark. From a
    laptop or CI, pass a SQL warehouse: `warehouse_id="<id>"` or `--warehouse-id <id>`. It is the
    only source that includes SQL run by serverless notebook tasks. Needs SELECT on the table.
+   It can lag a few minutes behind a run, so a report written during the run may skip statements;
+   run `diagnose(run_id=...)` again later to include them.
 2. **The query history API** (fallback). It lists warehouse statements only and returns nothing
    for serverless notebook tasks. The report says so.
 
@@ -342,7 +357,7 @@ characters. It can still name the wrong cause in words, so read the ranked cause
 | `save()` | Create or append on the table, Spark session | Raises, or in `in_job` mode is listed in the report. |
 | `notify()` | An https webhook URL | Raises, or in `in_job` mode is listed in the report. |
 
-Admins: [docs/ADMIN.md](docs/ADMIN.md) has the grants, a billing view and log delivery setup.
+Admins: [docs/ADMIN.md](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/ADMIN.md) has the grants, a billing view and log delivery setup.
 
 ## What it can and cannot tell you
 
@@ -352,7 +367,7 @@ Admins: [docs/ADMIN.md](docs/ADMIN.md) has the grants, a billing view and log de
 - It explains the run against the job's own history. A job that has always been slow looks normal.
 - Fewer than 3 earlier successful runs still gives a report, with lower confidence and a note.
 - It has been tested against recorded API responses, not every workspace setup.
-  [docs/VERIFY.md](docs/VERIFY.md) lists each assumption about the Databricks APIs and how to check
+  [docs/VERIFY.md](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/VERIFY.md) lists each assumption about the Databricks APIs and how to check
   it in your workspace. If something looks wrong, please
   [open an issue](https://github.com/ven-nbondala-tf/joblens/issues) with the text output.
 
@@ -374,7 +389,7 @@ Admins: [docs/ADMIN.md](docs/ADMIN.md) has the grants, a billing view and log de
 | Data skew | one task far slower than the typical task in a stage | event logs |
 | Spill | much more data spilled to disk than usual | event logs or query history |
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how causes are scored and how to add one.
+[docs/ARCHITECTURE.md](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/ARCHITECTURE.md) explains how causes are scored and how to add one.
 
 ## Configuration
 
@@ -391,7 +406,8 @@ to `diagnose` wins over `configure()`, which wins over environment variables.
 | `warn_if_slower_pct` | none | Call a run slower above this percent regardless |
 | `history_table` | `joblens_runs` | Table for `save()` |
 | `steps_table` | `joblens_steps` | Table for `track()` |
-| `rates_file`, `billing_view`, `llm_endpoint`, `slack_webhook`, `store_sql_text` | none | See above |
+| `query_history_view` | `system.query.history` | Where SQL statements are read from |
+| `warehouse_id`, `rates_file`, `billing_view`, `llm_endpoint`, `slack_webhook`, `store_sql_text` | none | See above |
 
 ## Develop
 
@@ -405,5 +421,9 @@ python -m build --wheel
 ```
 
 CI runs the tests on Python 3.10 to 3.13 and on the oldest supported SDK, and installs the built
-wheel into a clean environment. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before adding a
-cause or a data source, and [docs/RECORDING.md](docs/RECORDING.md) for the demo video script.
+wheel into a clean environment. See [docs/ARCHITECTURE.md](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/ARCHITECTURE.md) before adding a
+cause or a data source, and [docs/RECORDING.md](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/RECORDING.md) for the demo video script.
+
+## License
+
+Apache License 2.0. See [LICENSE](https://github.com/ven-nbondala-tf/joblens/blob/main/LICENSE).

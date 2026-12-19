@@ -93,7 +93,7 @@ def test_system_table_failure_falls_back_to_the_rest_api_with_a_limitation():
 
 def test_empty_system_table_says_so_instead_of_blaming_the_api():
     r = diagnose(run_id=TARGET, client=W(serverless_runs(), []), spark=SysSpark({}))
-    assert any("system table has no statements for this run" in x for x in r.limitations)
+    assert any("has no statements for run 100" in x for x in r.limitations)
     assert not any("does not list SQL" in x for x in r.limitations)
 
 
@@ -199,3 +199,34 @@ def test_billing_through_a_warehouse_in_one_call():
     r = diagnose(run_id=TARGET, client=w, warehouse_id="wh-1", billing_view="system.billing.usage")
     assert r.cost.kind == "exact" and r.cost.value == 30.0 and 190 < r.cost.pct_change < 210
     assert len([c for c in calls if "list_prices" in c]) == 1
+
+
+def test_system_table_queries_are_limited_to_the_runs_time_range():
+    sp = SysSpark(world([(A, 60)], [(A, 60)]))
+    diagnose(run_id=TARGET, client=W(serverless_runs(), []), spark=sp)
+    q = next(x for x in sp.queries if "query_source" in x)
+    assert "start_time >= timestamp_millis(" in q and "start_time < timestamp_millis(" in q
+    lo = int(q.split("start_time >= timestamp_millis(")[1].split(")")[0])
+    hi = int(q.split("start_time < timestamp_millis(")[1].split(")")[0])
+    snaps = [queries.window([NS(start_ms=1000, end_ms=2000)])]
+    assert snaps == [(1000 - queries.WINDOW_PAD_MS, 2000 + queries.WINDOW_PAD_MS)]
+    assert lo < hi
+
+
+def test_recent_run_without_statements_says_when_to_rerun():
+    import time
+
+    from joblens.config import get_config
+    from joblens.models import RunSnapshot, TaskSnapshot
+    from joblens.session import Session
+
+    now = int(time.time() * 1000)
+    snap = RunSnapshot(
+        run_id=7,
+        start_ms=now - 60_000,
+        end_ms=now,
+        tasks=[TaskSnapshot("t", compute_kind="serverless")],
+    )
+    s = Session(w=W([], []), cfg=get_config(), job=None, inputs=None, spark=SysSpark({}))
+    lim = queries.enrich_queries(s, snap)
+    assert any("diagnose(run_id=7) again in about 15 minutes" in x for x in lim)
