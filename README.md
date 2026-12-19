@@ -30,6 +30,7 @@ and numbers are made up. [Dark theme](https://github.com/ven-nbondala-tf/joblens
 - [What it can and cannot tell you](#what-it-can-and-cannot-tell-you)
 - [Configuration](#configuration)
 - [Develop](#develop)
+- [License](#license)
 
 ## Install
 
@@ -422,3 +423,7 @@ python -m build --wheel
 CI runs the tests on Python 3.10 to 3.13 and on the oldest supported SDK, and installs the built
 wheel into a clean environment. See [docs/ARCHITECTURE.md](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/ARCHITECTURE.md) before adding a
 cause or a data source, and [docs/RECORDING.md](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/RECORDING.md) for the demo video script.
+
+## License
+
+Apache License 2.0. See [LICENSE](https://github.com/ven-nbondala-tf/joblens/blob/main/LICENSE).
