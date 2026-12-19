@@ -25,6 +25,14 @@ this section is newer.
   which is $0.35 per DBU).
 - Reading system tables through a SQL warehouse with `statement_execution` works, with values
   returned as strings.
+- A two-task serverless job (a work task using `track()`, `set_run()` and `flush()`, then the
+  unmodified report notebook with `run_if: ALL_DONE`) ran five times. `{{job.run_id}}` is the
+  parent run id, `flush()` wrote steps under that id, and `save()` wrote one history row per run.
+  The first run reported `insufficient_history`, the next two had low-confidence limitations, and
+  baselines grew to the five earlier runs. The report task was excluded from the run's own timing.
+- On a run with one step slowed on purpose (about 45 s), the result was `regressed` with top cause
+  `step_regression` ("Step 'transform' went from 1s to 46s", 90% confidence, about 100% of the
+  extra time explained), and the four normal runs were reported normal or improved.
 - Rankings, thresholds and wording behaved sensibly on real data: runs within normal range were
   reported normal, a job whose latest run took 156 s against 7 s was reported regressed with
   "No single cause found" and a low-confidence limitation, and a job with a single run was
@@ -52,9 +60,11 @@ this section is newer.
 - `git_source.git_snapshot.used_commit`: no job here uses Git, so the `code_change` rule has not
   seen a real commit.
 - Queue time semantics: no run had a queue duration.
-- Table statistics (`DESCRIBE HISTORY`), `save()`, `track()` and `flush()`, the report notebook
-  and `{{job.run_id}}`: these need a Spark session in a job or notebook, and writing them would
-  create tables and runs.
+- Table statistics (`DESCRIBE HISTORY`) and how the report card renders with `displayHTML` in the
+  notebook UI (the task ran, but the rendered card was not viewed).
+- System table lag: the statements of the run being diagnosed were not yet in
+  `system.query.history` when the report task ran, so the report notes it and skips statement
+  checks. Rerun `diagnose` later for those.
 - The language model summary, the webhook, and the permission levels in the docs.
 
 ## Jobs API (milestone 1)
