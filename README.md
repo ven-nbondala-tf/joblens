@@ -268,7 +268,7 @@ still works.
 ### Billed cost
 
 ```python
-joblens.configure(billing_view="system.billing.usage")   # or your own view with the same columns
+joblens.configure(billing_view="system.billing.usage")  # or your own view with the same columns
 ```
 
 The cost then comes from the billing table for this run: DBUs times the list price, shown as
@@ -289,7 +289,9 @@ so. Needs SELECT on the billing view and `system.billing.list_prices`, and a Spa
 ### Language model summary (optional, off by default)
 
 ```python
-joblens.configure(llm_endpoint="databricks-meta-llama-3-3-70b-instruct")   # a serving endpoint in your workspace
+joblens.configure(
+    llm_endpoint="databricks-meta-llama-3-3-70b-instruct"
+)  # a serving endpoint in your workspace
 ```
 
 - The model receives only facts joblens computed: status, durations, the top three causes with

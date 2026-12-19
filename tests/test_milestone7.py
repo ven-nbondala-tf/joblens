@@ -361,3 +361,21 @@ def test_number_checker_tolerates_formatting_but_not_new_values():
     assert unverified_numbers("It rose 102% from 1200 s, with 4 workers.", allowed) == []
     assert unverified_numbers("It rose 103%", allowed) == ["103"]
     assert check("Plain sentence with no digits.", allowed) is None
+
+
+def test_decompressed_size_cap_stops_a_gzip_bomb(monkeypatch):
+    lines = stage(1, 5000, n=2000, slow=60000)  # compresses well, expands to far more
+    tree = log_tree("/Volumes/c/s/l", "cl", lines, gz=True)
+    compressed = len(next(iter(tree.values())))
+    monkeypatch.setattr(eventlogs, "MAX_DECOMPRESSED", compressed * 3)
+    out, lim = read_cluster_log(NS(files=Files(tree)), "/Volumes/c/s/l", "cl", None)
+    assert any("once decompressed" in x for x in lim)
+    assert out == {} or out["spark.disk_spill_bytes"] == 0
+
+
+def test_oversized_line_is_skipped_not_held(monkeypatch):
+    monkeypatch.setattr(eventlogs, "MAX_LINE", 200)
+    huge = '{"Event": "SparkListenerTaskEnd", "pad": "' + "x" * 5000 + '"}'
+    tree = log_tree("/Volumes/c/s/l", "cl", [huge, *stage(1, 5000, slow=60000)])
+    out, lim = read_cluster_log(NS(files=Files(tree)), "/Volumes/c/s/l", "cl", None)
+    assert out["spark.straggler_s"] == 58.0 and lim == []

@@ -21,6 +21,8 @@ MAX_BYTES = 200 * 1024 * 1024  # compressed bytes read per cluster
 MIN_STAGE_TASKS = 8
 MIN_MEDIAN_MS = 500.0
 MAX_DEPTH = 4
+MAX_DECOMPRESSED = 1024**3  # bytes of log text read per cluster, after decompression
+MAX_LINE = 1024**2  # a longer line is skipped, never held in memory
 
 
 def parse_event_log(
@@ -109,9 +111,35 @@ def _find(src: _Source, path: str, depth: int = 0) -> Iterator[tuple[str, int]]:
             yield p, size
 
 
-def _lines(stream: Any, path: str) -> Iterator[str]:
+class _Budget:
+    def __init__(self, total: int) -> None:
+        self.left, self.exhausted, self.skipped = total, False, 0
+
+
+def _lines(stream: Any, path: str, budget: _Budget) -> Iterator[str]:
+    """Decoded lines. Counts decompressed bytes, skips oversized lines, stops at the budget."""
     raw: Any = gzip.GzipFile(fileobj=stream) if path.endswith(".gz") else stream
-    yield from io.TextIOWrapper(io.BufferedReader(raw), encoding="utf-8", errors="replace")
+    reader = io.BufferedReader(raw)
+    while True:
+        line = reader.readline(MAX_LINE + 1)
+        if not line:
+            return
+        budget.left -= len(line)
+        if budget.left < 0:
+            budget.exhausted = True
+            return
+        if len(line) > MAX_LINE and not line.endswith(b"\n"):
+            budget.skipped += 1
+            while True:  # drain the rest of the oversized line without keeping it
+                rest = reader.readline(MAX_LINE)
+                budget.left -= len(rest)
+                if budget.left < 0:
+                    budget.exhausted = True
+                    return
+                if not rest or rest.endswith(b"\n"):
+                    break
+            continue
+        yield line.decode("utf-8", errors="replace")
 
 
 def read_cluster_log(
@@ -124,7 +152,7 @@ def read_cluster_log(
         return {}, [f"No Spark event log found under {root}."]
     limits: list[str] = []
     used = 0
-    total: dict[str, float] = {}
+    budget = _Budget(MAX_DECOMPRESSED)
 
     def chained() -> Iterator[str]:
         nonlocal used
@@ -137,9 +165,16 @@ def read_cluster_log(
                 return
             used += size
             with src.open(path) as f:
-                yield from _lines(f, path)
+                yield from _lines(f, path, budget)
+                if budget.exhausted:
+                    return
 
     total = parse_event_log(chained(), window)
+    if budget.exhausted:
+        limits.append(
+            "Spark event logs are larger than the read limit once decompressed, so skew and "
+            "spill cover only part of the run."
+        )
     return total, limits
 
 
