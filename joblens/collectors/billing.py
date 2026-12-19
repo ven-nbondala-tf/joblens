@@ -10,23 +10,27 @@ pass ``warehouse_id``. All runs are read in one query.
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import Any
 
 from ..models import RunSnapshot
 from ..report.save import _TABLE_RE
 from ..session import Session
-from .queries import _run_sql, time_window
+from .queries import _run_sql, window
 from .tables import _quote
 
 PRICES = "system.billing.list_prices"
 _KEYS = ("job_run_id", "dbus", "usd", "priced", "n")
 
 
-def _query(view: str, snaps: list[RunSnapshot]) -> str:
-    ids = ", ".join(f"'{int(x.run_id)}'" for x in snaps)
-    lo, hi = time_window(snaps)  # usage_date is a date: from the first run's day to the day after
-    first, last = lo.date(), hi.date() + timedelta(days=1)
+def _query(view: str, run_ids: list[int], span: tuple[int, int] | None = None) -> str:
+    ids = ", ".join(f"'{int(r)}'" for r in run_ids)
+    # usage_date limits the scan to the days the runs touched. Billing rows are dated by usage.
+    when = (
+        f"u.usage_date BETWEEN to_date(timestamp_millis({int(span[0])})) "
+        f"AND date_add(to_date(timestamp_millis({int(span[1])})), 1) AND "
+        if span
+        else ""
+    )
     return (
         "SELECT u.usage_metadata.job_run_id AS job_run_id, SUM(u.usage_quantity) AS dbus, "
         "SUM(u.usage_quantity * p.pricing.default) AS usd, "
@@ -35,8 +39,8 @@ def _query(view: str, snaps: list[RunSnapshot]) -> str:
         "ON u.sku_name = p.sku_name AND u.cloud = p.cloud AND u.usage_unit = p.usage_unit "
         "AND u.usage_end_time >= p.price_start_time "
         "AND (p.price_end_time IS NULL OR u.usage_end_time < p.price_end_time) "
-        f"WHERE u.usage_date BETWEEN DATE '{first:%Y-%m-%d}' AND DATE '{last:%Y-%m-%d}' "
-        f"AND u.usage_metadata.job_run_id IN ({ids}) GROUP BY u.usage_metadata.job_run_id"
+        f"WHERE {when}u.usage_metadata.job_run_id IN ({ids}) "
+        "GROUP BY u.usage_metadata.job_run_id"
     )
 
 
@@ -56,14 +60,14 @@ def _num(x: Any) -> float | None:
 def prefetch(s: Session, snaps: list[RunSnapshot]) -> None:
     """Read billing for every run at once. Stores the outcome in the session cache."""
     view = s.cfg.billing_view
-    todo = [x for x in snaps if not x.in_progress]
-    if not view or not todo:
+    ids = [x.run_id for x in snaps if not x.in_progress]
+    if not view or not ids:
         return
     if not _TABLE_RE.match(view):
         s.cache["billing_error"] = f"billing_view {view!r} is not a valid table name."
         return
     try:
-        rows = _run_sql(s, _query(view, todo))
+        rows = _run_sql(s, _query(view, ids, window([x for x in snaps if x.run_id in ids])))
     except Exception as e:  # noqa: BLE001
         s.cache["billing_error"] = f"Could not read billing data ({type(e).__name__})."
         return

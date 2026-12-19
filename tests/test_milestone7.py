@@ -389,3 +389,12 @@ def test_oversized_line_is_skipped_not_held(monkeypatch):
     tree = log_tree("/Volumes/c/s/l", "cl", [huge, *stage(1, 5000, slow=60000)])
     out, lim = read_cluster_log(NS(files=Files(tree)), "/Volumes/c/s/l", "cl", None)
     assert out["spark.straggler_s"] == 58.0 and lim == []
+
+
+def test_billing_query_is_limited_to_the_run_dates():
+    from joblens.collectors.billing import _query
+
+    q = _query("system.billing.usage", [1, 2], (86_400_000, 2 * 86_400_000))
+    assert "u.usage_date BETWEEN to_date(timestamp_millis(86400000))" in q
+    assert "date_add(to_date(timestamp_millis(172800000)), 1)" in q
+    assert "usage_date" not in _query("system.billing.usage", [1])

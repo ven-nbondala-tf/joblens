@@ -35,7 +35,7 @@ def _common(p: argparse.ArgumentParser) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="joblens", description="Explain why a Databricks job run got slower or costlier."
+        prog="joblens", description="Explain why a Databricks job run got slower or more expensive."
     )
     p.add_argument("--version", action="version", version=f"joblens {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)

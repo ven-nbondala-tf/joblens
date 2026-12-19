@@ -45,9 +45,10 @@ for example for `sweep` in a scheduled job.
 
 ## Cost of running it
 
-- Reading system tables from outside a job uses a SQL warehouse (`warehouse_id`). A stopped warehouse starts, and
-  a serverless one bills for the seconds it runs. joblens sends two queries per diagnosis (statements and, if
-  `billing_view` is set, billing), each covering the run and its baseline, with a 30 second wait.
+- Reading system tables from outside a job uses a SQL warehouse (`warehouse_id`). A stopped
+  warehouse starts, and a serverless one bills for the seconds it runs. joblens sends two queries
+  per diagnosis (statements and, if `billing_view` is set, billing), each covering the run and its
+  baseline, limited to the time range of those runs, with a 30 second wait.
 
 - `diagnose` makes one run read, one job read, and up to 10 more run reads for the baseline.
 - `sweep` multiplies that by the number of jobs. The defaults (50 jobs, 4 parallel) are meant to

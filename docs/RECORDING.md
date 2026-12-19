@@ -9,7 +9,7 @@ What you end up with:
 | File | What | Where it goes |
 |---|---|---|
 | `joblens-demo.mp4` | The full walkthrough, 5 to 7 minutes | GitHub release asset, linked from the README |
-| `docs/media/01-quick-start.gif` … `docs/media/08-cli.gif` | One short clip per way of calling it, 10 to 20 seconds each | In the repo, shown in the README |
+| `docs/media/01-quick-start.gif` to `docs/media/08-cli.gif` | One short clip per way of calling it, 10 to 20 seconds each | In the repo, shown in the README |
 | `docs/images/*.png` | Real screenshots of the report card | In the repo, replacing the rendered samples |
 
 ## 1. Prepare a demo job (once, about 30 minutes)
@@ -42,7 +42,7 @@ widgets: the job id, the slow run id, a normal run id and one input table.
 
 ## 2. Recording settings
 
-- 1920×1080, 30 fps. Browser zoom 110 percent so code and the card are readable on a phone.
+- 1920 x 1080, 30 fps. Browser zoom 110 percent so code and the card are readable on a phone.
 - Light theme for the main video. Record one dark-theme screenshot separately.
 - Close other tabs, turn off notifications, use a clean browser profile.
 - Hide or blur anything private: workspace URL, your email, other users' names, real table
@@ -58,22 +58,22 @@ read word for word. Times are targets.
 
 | # | On screen | Narration | Clip |
 |---|---|---|---|
-| 0 | The Jobs UI: `joblens_demo` run history, one bar much taller than the rest. (10 s) | "This job usually takes about 4 minutes. Last night it took 11, and it still succeeded, so nobody got an alert." | — |
+| 0 | The Jobs UI: `joblens_demo` run history, one bar much taller than the rest. (10 s) | "This job usually takes about 4 minutes. Last night it took 11, and it still succeeded, so nobody got an alert." |  |
 | 1 | Walkthrough notebook, run the `%pip install` cell, then cell 1: `diagnose(job_id=job_id).show()`. Scroll slowly through the card. (45 s) | "joblens compares the latest run with the job's last 10 successful runs. It says the run was slower than usual, by how much, and the most likely reason: a code change in one commit, with the task that slowed down and the diff link." | `01-quick-start.gif` (only the call and the top of the card) |
-| 2 | Click **view diff** in the card. The GitHub compare page opens. Point at the added line. (15 s) | "The diff link goes straight to the change between the last good commit and this one." | — |
+| 2 | Click **view diff** in the card. The GitHub compare page opens. Point at the added line. (15 s) | "The diff link goes straight to the change between the last good commit and this one." |  |
 | 3 | Cell 2: `diagnose(run_id=slow_run_id, baseline=20)`. (15 s) | "You can point it at a specific run, and compare with more history." | `02-run-id-baseline.gif` |
 | 4 | Cell 3: `baseline_since="14d", match_params=True`. (15 s) | "If the job runs with different parameters, only compare with runs that had the same ones, and only recent history." | `03-since-match-params.gif` |
 | 5 | Cell 4: `inputs=[input_table]`. Point at **Input size** in What changed. (20 s) | "Tell it which tables the job reads and it also checks input size and file counts, so it can tell more data apart from slower code." | `04-inputs.gif` |
 | 6 | Cell 5: `joblens.compare(baseline_run_id=..., run_id=...)`. (15 s) | "Or compare with one run you know was fine." | `05-compare.gif` |
-| 7 | Cell 6: `warn_if_slower_pct=20` and `show(all_metrics=True)`. Expand **All compared metrics**. (20 s) | "A stricter threshold, and every metric it compared, not only the ones that changed." | — |
+| 7 | Cell 6: `warn_if_slower_pct=20` and `show(all_metrics=True)`. Expand **All compared metrics**. (20 s) | "A stricter threshold, and every metric it compared, not only the ones that changed." |  |
 | 8 | Cell 7: `collectors=False`. Then cell 8 with the rates file. Point at the cost line. (25 s) | "Jobs API only, for the fewest permissions. And with your own prices it estimates the cost in dollars, labelled as an estimate." | `06-cost.gif` |
-| 9 | Open **What joblens could not check**. (15 s) | "When it cannot read a source, it says so here, so you know what it could not rule out." | — |
-| 10 | Cell 9: `print(r.to_text())`, then `print(r.to_markdown())`. (20 s) | "The same report as text, or Markdown for a pull request or Slack." | — |
-| 11 | Cell 10: `r.save(...)` and the `display` of the history table. (15 s) | "Save every report to a Delta table to track regressions over time." | — |
+| 9 | Open **What joblens could not check**. (15 s) | "When it cannot read a source, it says so here, so you know what it could not rule out." |  |
+| 10 | Cell 9: `print(r.to_text())`, then `print(r.to_markdown())`. (20 s) | "The same report as text, or Markdown for a pull request or Slack." |  |
+| 11 | Cell 10: `r.save(...)` and the `display` of the history table. (15 s) | "Save every report to a Delta table to track regressions over time." |  |
 | 12 | Jobs UI: the job's tasks, with `joblens_report` last. Open a run, click the `joblens_report` task, show the card in its output. Then the Slack message. (40 s) | "Add it as the last task of the job and every run checks itself. It never fails your job, and it can post to Slack when a run is slower." | `07-in-job.gif` |
-| 13 | A notebook with `joblens.track(...)` around two steps. Run the job, then `diagnose` and point at **Tracked steps**. (30 s) | "To see which step inside a task got slower, time the steps. joblens picks them up on the next run." | — |
+| 13 | A notebook with `joblens.track(...)` around two steps. Run the job, then `diagnose` and point at **Tracked steps**. (30 s) | "To see which step inside a task got slower, time the steps. joblens picks them up on the next run." |  |
 | 14 | Terminal: `joblens diagnose --job-id <id>`, then `--format markdown`, then `joblens sweep --since 1d --only-regressed`. (30 s) | "The same from a laptop or in CI, and a sweep across all your jobs." | `08-cli.gif` |
-| 15 | Back to the card. (10 s) | "That's joblens: why a job got slower, with the evidence and what to try next." | — |
+| 15 | Back to the card. (10 s) | "That's joblens: why a job got slower, with the evidence and what to try next." |  |
 
 ## 4. Screenshots to take
 

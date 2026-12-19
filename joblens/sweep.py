@@ -42,13 +42,13 @@ class SweepResult:
                     (r.job_name or "")[:32],
                     r.status.replace("_", " "),
                     fmt.pct(r.duration_change_pct),
-                    top.rule if top else "-",
+                    top.title[:60] if top else "-",
                 )
             )
         return rows
 
     def to_text(self, only_regressed: bool = False) -> str:
-        head = ("JOB", "NAME", "STATUS", "CHANGE", "TOP CAUSE")
+        head = ("Job", "Name", "Status", "Change", "Most likely cause")
         rows = [head, *self._rows(only_regressed)]
         widths = [max(len(r[i]) for r in rows) for i in range(5)]
         out = ["  ".join(c.ljust(w) for c, w in zip(r, widths, strict=True)).rstrip() for r in rows]
@@ -66,9 +66,12 @@ class SweepResult:
     def to_markdown(self, only_regressed: bool = False) -> str:
         from .report.render_markdown import _gh
 
-        lines = ["| Job | Name | Status | Change | Top cause |", "|---|---|---|---|---:|"]
+        lines = [
+            "| Job | Name | Status | Change | Most likely cause |",
+            "|---|---|---|---:|---|",
+        ]
         for jid, name, status, change, cause in self._rows(only_regressed):
-            lines.append(f"| {jid} | {_gh(name)} | {status} | {_gh(change)} | {cause} |")
+            lines.append(f"| {jid} | {_gh(name)} | {status} | {_gh(change)} | {_gh(cause)} |")
         lines.append("")
         lines.append(
             f"{len(self.reports)} checked, {len(self.regressed)} regressed, "
