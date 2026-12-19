@@ -37,7 +37,7 @@ Run: https://<workspace>/#job/1/run/100
 
 ## Status
 
-Milestones 1 and 2 of 8 are done. What works today:
+Milestones 1 to 3 of 8 are done. What works today:
 
 - `diagnose(job_id=...)` and `diagnose(run_id=...)`, on classic, serverless and mixed jobs.
 - Comparison against the previous successful runs (median, MAD, robust z-score).
@@ -49,9 +49,12 @@ Milestones 1 and 2 of 8 are done. What works today:
 - Every data source is optional and a failed call is listed under limitations instead of
   stopping the report.
 
-Not built yet: `track()`, `sweep()`, the CLI, query history, table statistics, cost estimates,
-event logs and LLM narration. Until table statistics exist, reports say that input size was
-not available and the `data_growth` rule only fires if you supply that data.
+- Input table statistics from Delta history (size, file count, rows written), cluster events
+  (lost nodes, spot preemptions, failed scale-ups, init script time), and cost.
+- Rules `small_files`, `runtime_change` and `spot_instability`, on top of the first four.
+
+Not built yet: `track()`, `sweep()`, the CLI, serverless query history, event logs and LLM
+narration. Serverless runs have no cost figure yet.
 
 ## Install
 
@@ -141,11 +144,35 @@ suspects_json, metrics_json, limitations_json, baseline_run_ids, joblens_version
 table is `joblens_runs` in the current catalog and schema (`JOBLENS_HISTORY_TABLE` or
 `joblens.configure(history_table=...)` to change it). `metrics_json` keeps only flagged metrics.
 
+### Input tables and cost
+
+```python
+r = diagnose(job_id=123, inputs=["main.sales.orders"])   # exact; needs SELECT and a Spark session
+```
+
+Without `inputs`, joblens looks for a task parameter such as `input_table`, then reads the
+notebook source for `FROM`/`JOIN` and `spark.read.table(...)`. Tables found that way are marked
+as guesses in the limitations. File and byte counts for earlier runs are rebuilt from the table
+history, so they can be approximate when a table was overwritten.
+
+Cost is shown in node-hours (workers plus driver, times task time), which is enough to see that a
+run used more compute than usual. For dollars, give a rates file with your own prices:
+
+```yaml
+node_types:
+  i3.xlarge: 0.50     # dollars per node hour, your number
+```
+
+`diagnose(..., rates_file="rates.yaml")` then reports an estimate, labelled as an estimate.
+Pass `collectors=False` to skip all optional sources.
+
 ## What each data source needs
 
 | Source | Needs | If missing |
 |---|---|---|
 | Jobs API | Can View on the job | The report says which call was denied. |
+| Table history | SELECT on the input tables, Spark session | Table skipped, limitation added. |
+| Cluster events | Can Attach To or Can Manage on the cluster, classic tasks only | Events skipped, limitation added. |
 | `save()` | Permission to create or append to the table, and a Spark session | Raises, or in `in_job` mode adds a limitation. |
 | `notify()` | An https webhook URL | Raises, or in `in_job` mode adds a limitation. |
 

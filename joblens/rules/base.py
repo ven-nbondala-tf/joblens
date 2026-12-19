@@ -54,8 +54,10 @@ class Ctx:
         """Task key -> seconds added versus the baseline median (positive = slower)."""
         out: dict[str, float] = {}
         for m in self.metrics:
-            if m.kind != "numeric" or not m.name.startswith("task.") or not m.name.endswith(
-                ".duration_s"
+            if (
+                m.kind != "numeric"
+                or not m.name.startswith("task.")
+                or not m.name.endswith(".duration_s")
             ):
                 continue
             if only_flagged and not (m.flagged and m.direction == "up"):

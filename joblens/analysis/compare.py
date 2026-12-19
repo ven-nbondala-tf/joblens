@@ -53,8 +53,12 @@ def extract(run: RunSnapshot, keys: set[str] | None = None) -> dict[str, Val]:
     if run.performance_target:
         out["performance_target"] = Val(run.performance_target, "job", "categorical")
     for k, num in run.extras.items():
-        unit = "bytes" if k.endswith("bytes") else "rows" if k.endswith("rows") else (
-            "files" if k.endswith("files") else ""
+        unit = (
+            "bytes"
+            if k.endswith("bytes")
+            else "rows"
+            if k.endswith("rows")
+            else ("files" if k.endswith("files") else "")
         )
         out[k] = Val(num, "input" if k.startswith("input.") else "job", "numeric", unit)
     for k, s in run.attrs.items():

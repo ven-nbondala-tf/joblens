@@ -9,3 +9,5 @@
   Slack), `save()` to a Delta history table, `notify()` for Slack and generic webhooks,
   `raise_if_slower()`, in_job mode never raises from outputs, `joblens.notebook.run_report`, and
   `notebooks/report.py`.
+- Milestone 3: Delta table statistics, cluster events, node-hour and rate-file cost, and the
+  `small_files`, `runtime_change` and `spot_instability` rules.

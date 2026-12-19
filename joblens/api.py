@@ -9,11 +9,15 @@ from typing import Any
 from . import narrate
 from .analysis import baseline as baseline_mod
 from .analysis import compare as compare_mod
+from .collectors import clusters as clusters_collector
+from .collectors import cost as cost_collector
 from .collectors import jobs as jobs_collector
+from .collectors import tables as tables_collector
 from .config import Config, get_config
 from .errors import JoblensError
 from .models import CostInfo, Report, RunSnapshot
 from .rules import Ctx, run_rules
+from .session import Session
 
 log = logging.getLogger("joblens")
 
@@ -41,6 +45,31 @@ def _compute_type(run: RunSnapshot, keys: set[str] | None) -> str:
     if not kinds:
         return "unknown"
     return kinds.pop() if len(kinds) == 1 else "mixed"
+
+
+def _cost(target: RunSnapshot, baselines: list[RunSnapshot]) -> CostInfo:
+    import statistics
+
+    for key, kind, unit, label in (
+        ("cost.estimated_usd", "estimated", "USD", "Estimated cost"),
+        ("cost.node_hours", "relative", "node-hours", "Compute used (node-hours, not dollars)"),
+    ):
+        if key not in target.extras:
+            continue
+        base = [b.extras[key] for b in baselines if key in b.extras]
+        value = target.extras[key]
+        med = statistics.median(base) if base else None
+        pct = ((value - med) / med * 100.0) if med else None
+        shown = f"${value:,.2f}" if unit == "USD" else f"{value:,.2f} node-hours"
+        text = f"{label}: {shown}"
+        if pct is not None:
+            text += f" ({pct:+.0f}% vs the usual)"
+        if kind == "estimated":
+            text += ". An estimate from your rates file, not a bill."
+        return CostInfo(
+            kind=kind, label=text, value=value, baseline_value=med, pct_change=pct, unit=unit
+        )
+    return CostInfo()
 
 
 def _dedupe(items: list[str]) -> list[str]:
@@ -79,6 +108,9 @@ def _diagnose(
     match_params: bool,
     self_task_key: str | None,
     client: Any | None,
+    inputs: list[str] | None = None,
+    spark: Any | None = None,
+    collectors: bool = True,
 ) -> Report:
     limits: list[str] = []
     w = _client(client)
@@ -110,9 +142,7 @@ def _diagnose(
     # A run that is still going (in_job mode, or ad hoc on a live run): compare finished tasks.
     keys: set[str] | None = None
     if mode == "in_job" or target.in_progress:
-        keys = {
-            t.task_key for t in target.tasks if t.completed and t.task_key != self_task_key
-        }
+        keys = {t.task_key for t in target.tasks if t.completed and t.task_key != self_task_key}
         if mode != "in_job":
             limits.append("The run is still in progress, so only its finished tasks are compared.")
         if not keys:
@@ -136,7 +166,19 @@ def _diagnose(
             )
         baselines = usable
 
+    session = Session(w=w, cfg=cfg, job=job, inputs=inputs, spark=spark)
     for snap in [target, *baselines]:
+        if collectors:
+            steps: list[tuple[str, Callable[[RunSnapshot], list[str]]]] = [
+                ("table statistics", lambda r: tables_collector.enrich_tables(session, r)),
+                ("cluster events", lambda r: clusters_collector.enrich_clusters(session, r)),
+                ("cost", lambda r: cost_collector.enrich_cost(r, cfg)),
+            ]
+            for name, step in steps:
+                try:
+                    limits += step(snap)
+                except Exception as e:  # noqa: BLE001
+                    limits.append(f"The {name} source failed and was skipped ({type(e).__name__}).")
         for enricher in ENRICHERS:
             try:
                 limits += enricher(w, snap, cfg)
@@ -149,8 +191,7 @@ def _diagnose(
     metrics = compare_mod.compare(t_vals, b_vals, cfg) if baselines else []
     if not any(m.scope == "input" for m in metrics):
         limits.append(
-            "No input size data was available, so data growth and file counts could not be "
-            "checked."
+            "No input size data was available, so data growth and file counts could not be checked."
         )
 
     ctx = Ctx(target, baselines, metrics, cfg, mode=mode, low_history=low_history)
@@ -182,7 +223,7 @@ def _diagnose(
         summary=narrate.summarize(status, pct, target_s, base_s, suspects, flagged, low_history),
         suspects=suspects,
         metrics=metrics,
-        cost=CostInfo(),
+        cost=_cost(target, baselines),
         baseline_run_ids=[b.run_id for b in baselines],
         limitations=_dedupe(limits),
         run_page_url=target.run_page_url,
@@ -203,6 +244,9 @@ def diagnose(
     self_task_key: str | None = None,
     warn_if_slower_pct: float | None = None,
     client: Any | None = None,
+    inputs: list[str] | None = None,
+    spark: Any | None = None,
+    collectors: bool = True,
     **config_overrides: Any,
 ) -> Report:
     """Explain why a job run was slower or more expensive than usual.
@@ -221,6 +265,9 @@ def diagnose(
             match_params=match_params,
             self_task_key=self_task_key,
             client=client,
+            inputs=inputs,
+            spark=spark,
+            collectors=collectors,
         )
     except Exception as e:  # noqa: BLE001
         if mode != "in_job":

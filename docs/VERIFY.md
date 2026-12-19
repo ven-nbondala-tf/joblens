@@ -30,6 +30,18 @@ items below could not be confirmed without a live workspace. Each says how to ch
 | Secret scope | `dbutils.secrets.get(scope, key)` returns the webhook URL inside a job. | Create a scope and run the notebook with `slack_secret` set. |
 | Slack webhook | An incoming webhook accepts `{"text": ...}` with Slack's `*bold*` and `<url|label>` markup. | Post to a test channel. |
 
+## Tables, events and cost (milestone 3)
+
+| Item | Assumption in the code | How to check |
+|---|---|---|
+| DESCRIBE HISTORY columns | `version`, `timestamp`, `operation`, `operationParameters`, `operationMetrics` with `numAddedFiles`, `numAddedBytes`, `numRemovedFiles`, `numRemovedBytes`, `numOutputRows`. Metric names differ per operation (MERGE, OPTIMIZE, DELETE) and the map holds strings. | Run `DESCRIBE HISTORY` on a table with each operation and compare the file count rebuilt for an old version with `DESCRIBE DETAIL ... VERSION AS OF`. |
+| History timestamps | Naive timestamps are UTC. | Check `spark.conf.get("spark.sql.session.timeZone")`. |
+| Cluster events | `clusters.events` accepts the event types listed in `collectors/clusters.py`, and a lost spot node shows up as `NODES_LOST` or `DECOMMISSION_STARTED`. The reason text matching "spot" or "preempt" is a guess. | Run a spot job, force a loss, print the events for its cluster. |
+| Job cluster id | A task's `cluster_instance.cluster_id` stays readable after the job cluster terminates, and events remain queryable. | Query events for a finished job run. |
+| Autoscale workers | Average workers while a task ran comes from RESIZING and UPSIZE_COMPLETED events. | Compare with the Spark UI executor timeline. |
+| Workspace export | `workspace.export(path, SOURCE)` returns base64 content for notebooks, and Git-folder notebooks are exportable. | Run discovery on a task with no `inputs`. |
+| Cost | Node-hours are a relative measure only, and ignore DBUs, photon and discounts. | Compare with the billing system table. |
+
 ## Cost (milestone 3 onward)
 
 Not started in this milestone. Items are added here as each collector is built.

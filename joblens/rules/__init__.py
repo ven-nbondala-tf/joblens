@@ -10,10 +10,21 @@ from .cluster_config_change import cluster_config_change
 from .code_change import code_change
 from .data_growth import data_growth
 from .queue_or_compute_wait import queue_or_compute_wait
+from .runtime_change import runtime_change
+from .small_files import small_files
+from .spot_instability import spot_instability
 
 log = logging.getLogger("joblens")
 
-RULES: list[Rule] = [code_change, data_growth, cluster_config_change, queue_or_compute_wait]
+RULES: list[Rule] = [
+    code_change,
+    data_growth,
+    cluster_config_change,
+    queue_or_compute_wait,
+    small_files,
+    runtime_change,
+    spot_instability,
+]
 
 
 def run_rules(ctx: Ctx) -> tuple[list[Suspect], list[str]]:

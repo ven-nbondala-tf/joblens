@@ -33,9 +33,12 @@ def _evidence_line(s: Suspect) -> str:
         return "Growth: " + ", ".join(parts) + "."
     if s.rule == "cluster_config_change":
         rows = ev.get("changes", [])
-        return "; ".join(
-            f"task {r['task']}: {r['setting']} {r['before']} to {r['after']}" for r in rows[:3]
-        ) + "."
+        return (
+            "; ".join(
+                f"task {r['task']}: {r['setting']} {r['before']} to {r['after']}" for r in rows[:3]
+            )
+            + "."
+        )
     if s.rule == "queue_or_compute_wait":
         return (
             f"Queue time rose {ev.get('queue_added_s', 0):.0f} s and setup time rose "
