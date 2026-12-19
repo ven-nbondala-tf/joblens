@@ -80,6 +80,9 @@ this section is newer.
 | `list_runs` filters | `completed_only=True` and `start_time_from` are honoured, and `limit` is the page size. joblens drops runs whose result is not `SUCCESS` on the client. | Call `jobs.list_runs(job_id=..., completed_only=True)` and compare with the UI. |
 | Run history window | Baseline runs older than the Jobs API retention window cannot be read. | Ask for `baseline=50` on a job with long history and count what comes back. |
 | Task `completed` | A task is finished when its `life_cycle_state` is `TERMINATED`. | Inspect a run in progress with `get-run`. |
+| Retried tasks | A task that was retried appears once in `tasks`, with `attempt_number` set. If each attempt appears as its own entry, joblens adds all attempts to the total task time and keeps the last one per task key. | Make a task fail once with `max_retries: 1`, then read `get-run`. |
+| Repaired runs | A run repaired after a failure counts as a successful baseline run, and its `run_duration` includes the time before the repair. Such a run can make "usual" look slower. | Repair a failed run and compare its `run_duration` with the sum of its task durations. |
+| Resolved parameters | `get_run(include_resolved_values=True)` returns `resolved_values.notebook_task.base_parameters` with `{{...}}` references filled in. | Read a run whose task parameters use `{{job.start_time.iso_date}}`. |
 | Permissions | "Can View" on the job is enough for `jobs.get`, `jobs.get_run` and `jobs.list_runs`. | Run `diagnose()` as a user with only Can View. Any denied call shows up under limitations. |
 
 ## Outputs and job wiring (milestone 2)

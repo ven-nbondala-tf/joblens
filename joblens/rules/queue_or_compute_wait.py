@@ -29,7 +29,7 @@ def queue_or_compute_wait(ctx: Ctx) -> list[Suspect]:
     return [
         Suspect(
             rule="queue_or_compute_wait",
-            title="The run waited for compute. The code did not get slower",
+            title="The run waited longer for compute; the code was not slower",
             confidence=ctx.confidence(0.8 if share >= 0.7 else 0.6),
             explained_share=share,
             evidence={

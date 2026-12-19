@@ -1,0 +1,33 @@
+orders_daily (job 4182, run 9120455, classic compute)
+Slower than usual: 44 min instead of the usual 21 min (+114%)
+
+This run took 44 min, 24 min longer than the usual 21 min. The most likely reason is a code
+change: task transform_orders became 24 min slower after the commit changed from 4e1c2a9 to
+b93d07e.
+
+Most likely cause
+  Code change in commit b93d07e
+  High confidence · accounts for nearly all of the slowdown
+    Commit                 4e1c2a9 -> b93d07e
+    Branch                 main
+    Task transform_orders  +24 min
+    Input size and compute did not change.
+  Next steps
+    1. Start with task transform_orders, which took 24 min longer.
+    2. Review the diff between the two commits, starting with the code those tasks run.
+    3. Re-run the previous commit on the same input to confirm the change is the cause.
+
+What changed
+                                     Usual      This run    Change
+  Run duration                      21 min        44 min     +114%
+  Task time, all tasks              21 min        44 min     +114%
+  Execution time                    19 min        43 min     +123%
+  transform_orders: duration        12 min        36 min     +199%
+  Git commit                       4e1c2a9       b93d07e   changed
+  Compute (node-hours)                 3.1           6.6     +114%
+
+Cost: 6.6 node-hours (+114% vs the usual). This is compute used, not dollars. Pass a rates
+  file for a dollar estimate.
+
+Compared with 10 earlier successful run(s). joblens 0.1.0.
+Open run: https://example.cloud.databricks.com/#job/4182/run/9120455

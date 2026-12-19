@@ -157,9 +157,9 @@ def run_cli(args, w=None, capsys=None):
 
 def test_cli_diagnose_text_json_markdown_html(capsys):
     for fmt, needle in (
-        ("text", "REGRESSED"),
+        ("text", "Slower than usual"),
         ("json", '"status": "regressed"'),
-        ("markdown", "**REGRESSED**"),
+        ("markdown", "**Slower than usual**"),
         ("html", "<style>"),
     ):
         code, out = run_cli(["diagnose", "--job-id", "1", "--format", fmt], capsys=capsys)
@@ -179,7 +179,7 @@ def test_cli_compare_and_output_file(tmp_path, capsys):
     code, out = run_cli(
         ["compare", "100", "199", "--format", "markdown", "-o", str(f)], capsys=capsys
     )
-    assert code == 0 and out.out == "" and "joblens: job 1" in f.read_text()
+    assert code == 0 and out.out == "" and "job 1, run 199" in f.read_text()
 
 
 def test_cli_sweep_exit_code_and_formats(capsys):

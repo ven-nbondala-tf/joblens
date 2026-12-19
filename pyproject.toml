@@ -56,6 +56,7 @@ exclude = ["tests/", "notebooks/", "examples/"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]
+"examples/walkthrough.py" = ["F821", "E402"]
 
 [tool.coverage.run]
 source = ["joblens"]

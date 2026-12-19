@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .. import fmt
 from ..models import Suspect
 from .base import Ctx
 
@@ -16,7 +17,10 @@ def step_regression(ctx: Ctx) -> list[Suspect]:
     return [
         Suspect(
             rule="step_regression",
-            title=f"Step '{top.step}' went from {top.baseline_s:.0f}s to {top.target_s:.0f}s",
+            title=(
+                f"Step '{top.step}' went from {fmt.seconds(top.baseline_s)} to "
+                f"{fmt.seconds(top.target_s)}"
+            ),
             confidence=ctx.confidence(0.9 if share and share >= 0.5 else 0.75),
             explained_share=share,
             evidence={
@@ -27,8 +31,8 @@ def step_regression(ctx: Ctx) -> list[Suspect]:
                 "seconds_added": round(added, 1),
             },
             fixes=[
-                f"Start with the code inside the '{top.step}' step. It added "
-                f"{(top.target_s or 0) - (top.baseline_s or 0):.0f}s.",
+                f"Start with the code inside the '{top.step}' step. It took "
+                f"{fmt.seconds((top.target_s or 0) - (top.baseline_s or 0))} longer.",
                 "Check the data that step reads, and what changed in it since the earlier runs.",
             ],
             category="code",

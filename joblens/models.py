@@ -191,6 +191,11 @@ class Report:
 
         return render_html(self, all_metrics)
 
+    def to_text(self, all_metrics: bool = False) -> str:
+        from .report.render_text import render_text
+
+        return render_text(self, all_metrics)
+
     def to_markdown(self, flavor: str = "github") -> str:
         from .report.render_markdown import render_markdown
 
