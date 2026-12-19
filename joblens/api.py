@@ -121,6 +121,7 @@ def _diagnose(
     inputs: list[str] | None = None,
     spark: Any | None = None,
     collectors: bool = True,
+    baseline_run_ids: list[int] | None = None,
 ) -> Report:
     limits: list[str] = []
     w = _client(client)
@@ -163,10 +164,25 @@ def _diagnose(
             "may not be comparable."
         )
 
-    baselines, lim = baseline_mod.select_baseline(
-        w, target, n=cfg.baseline, since=baseline_since, match_params=match_params, job=job
-    )
-    limits += lim
+    if baseline_run_ids:
+        baselines = []
+        for rid in baseline_run_ids:
+            if rid == run_id:
+                continue
+            snap, lim = jobs_collector.get_run(w, rid, job)
+            limits += lim
+            if snap is not None:
+                baselines.append(snap)
+        if len(baselines) < 3:
+            limits.append(
+                f"Comparing with {len(baselines)} chosen run(s). Confidence is low with fewer "
+                "than 3 baseline runs."
+            )
+    else:
+        baselines, lim = baseline_mod.select_baseline(
+            w, target, n=cfg.baseline, since=baseline_since, match_params=match_params, job=job
+        )
+        limits += lim
     if keys:
         usable = [b for b in baselines if keys <= {t.task_key for t in b.tasks}]
         if len(usable) < len(baselines):
@@ -272,6 +288,7 @@ def diagnose(
     inputs: list[str] | None = None,
     spark: Any | None = None,
     collectors: bool = True,
+    baseline_run_ids: list[int] | None = None,
     **config_overrides: Any,
 ) -> Report:
     """Explain why a job run was slower or more expensive than usual.
@@ -293,6 +310,7 @@ def diagnose(
             inputs=inputs,
             spark=spark,
             collectors=collectors,
+            baseline_run_ids=baseline_run_ids,
         )
     except Exception as e:  # noqa: BLE001
         if mode != "in_job":
@@ -301,3 +319,13 @@ def diagnose(
         return _failure_report(
             job_id, run_id, mode, f"joblens hit an error: {type(e).__name__}: {str(e)[:150]}", []
         )
+
+
+def compare(baseline_run_id: int | list[int], run_id: int, **kwargs: Any) -> Report:
+    """Explain how ``run_id`` differs from one chosen run (or a list of chosen runs).
+
+    Use this to compare a bad run with a specific good one. With a single baseline run the
+    confidence of every suspect is capped, because one run says nothing about normal variation.
+    """
+    ids = [baseline_run_id] if isinstance(baseline_run_id, int) else list(baseline_run_id)
+    return diagnose(run_id=run_id, baseline_run_ids=ids, **kwargs)

@@ -37,7 +37,7 @@ Run: https://<workspace>/#job/1/run/100
 
 ## Status
 
-Milestones 1 to 5 of 8 are done. What works today:
+Milestones 1 to 6 of 8 are done. What works today:
 
 - `diagnose(job_id=...)` and `diagnose(run_id=...)`, on classic, serverless and mixed jobs.
 - Comparison against the previous successful runs (median, MAD, robust z-score).
@@ -59,7 +59,10 @@ Milestones 1 to 5 of 8 are done. What works today:
 
 - `joblens.track()` to time steps inside your own code, and the `step_regression` rule.
 
-Not built yet: `sweep()`, the CLI, event logs and LLM narration. Serverless cost is a
+- `sweep()` to check many jobs at once, `compare()` for two chosen runs, and the `joblens`
+  command line.
+
+Not built yet: event logs (`data_skew`, `spill`) and LLM narration. Serverless cost is a
 relative figure (compute-seconds), never dollars.
 
 ## Install
@@ -209,6 +212,46 @@ joblens.flush()   # one write to the steps table, at the end of the task
 - The steps table is `joblens_steps` (`steps_table=` or `JOBLENS_STEPS_TABLE` to change it). If it
   does not exist, `diagnose` skips steps quietly.
 - A step is flagged when it takes at least 1.5 times its earlier median and 5 seconds longer.
+
+### Compare two runs
+
+```python
+joblens.compare(baseline_run_id=111, run_id=222)        # bad run against one good run
+joblens.compare([111, 112, 113], 222)                   # against a set you choose
+```
+
+With a single baseline run, confidence is capped, because one run says nothing about normal
+variation. Use `diagnose` when you want the job's own recent history.
+
+### Sweep
+
+```python
+res = joblens.sweep(since="1d")            # latest run of each job you can see, started in the last day
+res = joblens.sweep([123, 456], only_regressed=True)
+print(res.to_text())                       # worst first
+res.regressed; res.skipped; res.errors     # reports, jobs with no recent run, jobs that failed
+```
+
+One job failing never stops the others. Each job costs one run read plus its baseline, so keep
+`max_jobs` (default 50) and `workers` (default 4) modest to stay under API rate limits.
+
+### Command line
+
+```bash
+pip install joblens
+joblens diagnose --job-id 123                       # latest completed run
+joblens diagnose --run-id 456 --format markdown     # text, json, markdown or html
+joblens diagnose --run-id 456 --fail-if-slower 50   # exit code 2 if 50 percent slower or more
+joblens compare 111 222
+joblens sweep --since 1d --only-regressed --fail-on-regression
+joblens diagnose --job-id 123 --profile prod -o report.md --format markdown
+```
+
+Authentication is the standard Databricks one (environment variables, `~/.databrickscfg`, or
+`--profile`). Exit codes: 0 success, 1 error (no auth, unknown run), 2 a threshold you set was
+exceeded, 64 bad usage. From a laptop there is no Spark session, so table statistics, tracked steps
+and `save()` are unavailable there. Everything from the Jobs API, cluster events and query history
+still works.
 
 ## What each data source needs
 

@@ -16,3 +16,5 @@
 - Milestone 5: `joblens.track`, `set_run`, `flush`, the steps collector and `step_regression`.
   Literal redaction in statement previews now covers double quotes and backslash escapes, and
   shows nothing when a quote survives.
+- Milestone 6: `sweep()`, `compare()`, `baseline_run_ids`, and the `joblens` command line
+  (`diagnose`, `compare`, `sweep`) with documented exit codes.

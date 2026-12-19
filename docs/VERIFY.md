@@ -63,6 +63,16 @@ items below could not be confirmed without a live workspace. Each says how to ch
 | Retries | A retried task records its steps twice under one run id, and the collector sums them. | Retry a task and look at the step total. |
 | Timestamps | `started_at` is naive UTC. | Compare with the run start. |
 
+## Sweep and CLI (milestone 6)
+
+| Item | Assumption in the code | How to check |
+|---|---|---|
+| `jobs.list()` | Returns the jobs the caller can see, with `job_id`. A workspace with thousands of jobs lists slowly, so the default stops at 50. | Run `joblens sweep` on a workspace with many jobs and time it. |
+| Rate limits | 4 parallel diagnoses stay under the Jobs API and query history limits. | Run a sweep of 50 jobs and look for 429 errors. They would show up as failed jobs. |
+| Window | `list_runs(start_time_from=...)` returns runs that started in the window, so a run that started before the window but is still running is missed. | Start a long job and sweep. |
+| Auth | `WorkspaceClient(profile=...)` and default auth work the same as the Databricks CLI. | Run with `--profile`. |
+| Laptop use | Without Spark, table statistics and steps are skipped with a limitation, not an error. | Run `diagnose` locally. Check the limitations. |
+
 ## Cost (milestone 3 onward)
 
 Not started in this milestone. Items are added here as each collector is built.
