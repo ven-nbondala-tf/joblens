@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from ..analysis.fingerprint import fingerprint, safe_preview
@@ -145,16 +146,36 @@ def _run_sql(s: Session, sql: str) -> list[Any] | None:
     return list(r.result.data_array or []) if r.result else []
 
 
-def _fetch(s: Session, run_ids: list[int]) -> dict[int, list[Stmt]] | None:
+def time_window(snaps: list[RunSnapshot]) -> tuple[datetime, datetime]:
+    """UTC window that covers every run, with an hour of slack either side.
+
+    Built from run timestamps only, so it can be written into SQL without quoting user input.
+    A run still in progress has no end, so the window then extends to now.
+    """
+    starts = [x.start_ms for x in snaps if x.start_ms is not None]
+    ends = [e for x in snaps if (e := x.end_ms or x.start_ms) is not None]
+    now = datetime.now(timezone.utc)
+    first = datetime.fromtimestamp(min(starts) / 1000, timezone.utc) if starts else now
+    last = datetime.fromtimestamp(max(ends) / 1000, timezone.utc) if ends else now
+    if any(x.in_progress for x in snaps):
+        last = max(last, now)
+    return first - timedelta(hours=1), last + timedelta(hours=1)
+
+
+def _fetch(s: Session, snaps: list[RunSnapshot]) -> dict[int, list[Stmt]] | None:
     """One query for several runs. None if there is no way to read the system table."""
+    run_ids = [x.run_id for x in snaps]
     view = s.cfg.query_history_view
     if not _TABLE_RE.match(view):
         raise ValueError(f"query_history_view {view!r} is not a valid table name")
     ids = ", ".join(f"'{int(r)}'" for r in run_ids)
     limit = MAX_ROWS * max(1, len(run_ids))
+    lo, hi = time_window(snaps)
     sql = (
         f"SELECT {COLUMNS} FROM {_quote(view)} "
-        f"WHERE query_source.job_info.job_run_id IN ({ids}) LIMIT {limit}"
+        f"WHERE start_time >= TIMESTAMP '{lo:%Y-%m-%d %H:%M:%S}' "
+        f"AND start_time < TIMESTAMP '{hi:%Y-%m-%d %H:%M:%S}' "
+        f"AND query_source.job_info.job_run_id IN ({ids}) LIMIT {limit}"
     )
     rows = _run_sql(s, sql)
     if rows is None:
@@ -166,7 +187,13 @@ def _fetch(s: Session, run_ids: list[int]) -> dict[int, list[Stmt]] | None:
         if st is not None and rid in out:
             out[rid].append(st)
     if len(rows) >= limit:
-        s.cache["stmts_cut"] = True
+        # the limit is shared by the batch, so only runs that filled their own share are named
+        counts: dict[int | None, int] = {}
+        for row in rows:
+            rid = _row_run_id(row)
+            counts[rid] = counts.get(rid, 0) + 1
+        heavy = {r for r in run_ids if counts.get(r, 0) >= MAX_ROWS}
+        s.cache.setdefault("stmts_cut", set()).update(heavy or run_ids)
     return out
 
 
@@ -184,16 +211,16 @@ def _row_run_id(row: Any) -> int | None:
 
 def prefetch(s: Session, snaps: list[RunSnapshot]) -> None:
     """Read the statements of every run in one query, so each run does not cost a round trip."""
-    ids = [
-        x.run_id
+    todo = [
+        x
         for x in snaps
         if x.start_ms is not None
         and any(t.compute_kind in ("serverless", "warehouse") for t in x.tasks)
     ]
-    if not ids:
+    if not todo:
         return
     try:
-        got = _fetch(s, ids)
+        got = _fetch(s, todo)
     except Exception as e:  # noqa: BLE001
         s.cache["stmts_error"] = e
         return
@@ -208,7 +235,7 @@ def _from_system_table(s: Session, snap: RunSnapshot) -> list[Stmt] | None:
     cached = s.cache.get("stmts")
     if cached is not None and snap.run_id in cached:
         return list(cached[snap.run_id])
-    got = _fetch(s, [snap.run_id])
+    got = _fetch(s, [snap])
     return None if got is None else got[snap.run_id]
 
 
@@ -283,7 +310,9 @@ def enrich_queries(s: Session, snap: RunSnapshot) -> list[str]:
         )
     if stmts:
         _store(snap, stmts, s.cfg.store_sql_text)
-        if s.cache.get("stmts_cut") and snap.run_id not in s.cache.setdefault("cut_said", set()):
+        if snap.run_id in s.cache.get("stmts_cut", ()) and snap.run_id not in s.cache.setdefault(
+            "cut_said", set()
+        ):
             s.cache["cut_said"].add(snap.run_id)
             limits.append("The statement query hit its row limit, so some statements are missing.")
         return limits
@@ -302,8 +331,9 @@ def enrich_queries(s: Session, snap: RunSnapshot) -> list[str]:
         return limits
     if via_system:
         limits.append(
-            "The query history system table has no statements for this run. System table data "
-            "can lag by several minutes, and tasks that run no SQL have none."
+            "The query history system table has no statements for this run yet. It can lag by "
+            f"about 15 minutes. Run diagnose(run_id={snap.run_id}) again later to include SQL "
+            "statements. Tasks that run no SQL have none."
         )
     else:
         limits.append(

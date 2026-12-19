@@ -102,6 +102,8 @@ diagnose(job_id=None, run_id=None, *, baseline=None, baseline_since=None, match_
 | `collectors` | `False` uses the Jobs API only: faster, fewer permissions, fewer checks. | `collectors=False` |
 | `rates_file` | Your prices per node type, for a dollar estimate. | `rates_file="rates.yaml"` |
 | `billing_view` | Billing table or view for billed cost. | `billing_view="system.billing.usage"` |
+| `warehouse_id` | SQL warehouse used to read system tables (query history, billing) outside a notebook or job. | `warehouse_id="<id>"` |
+| `query_history_view` | Table or view with the query history. Default `system.query.history`. | `query_history_view="system.query.history"` |
 | `store_sql_text` | Show normalized SQL text (literals removed) instead of a statement type and id. | `store_sql_text=True` |
 | `llm_endpoint` | Serving endpoint that rewrites the summary. Off by default. | `llm_endpoint="databricks-meta-llama-3-3-70b-instruct"` |
 | `client`, `spark` | Pass your own `WorkspaceClient` or `SparkSession`. Normally not needed. | `client=WorkspaceClient(profile="prod")` |
@@ -259,6 +261,7 @@ joblens diagnose --run-id 456 --fail-if-slower 50                # exit code 2 i
 joblens compare 111 222
 joblens sweep --since 1d --only-regressed --fail-on-regression
 joblens diagnose --job-id 123 --profile prod
+joblens diagnose --job-id 123 --warehouse-id <id> --billing-view system.billing.usage   # system tables from a laptop
 ```
 
 Exit codes: 0 success, 1 error (no auth, unknown run), 2 a threshold you set was exceeded, 64 bad
@@ -391,6 +394,8 @@ to `diagnose` wins over `configure()`, which wins over environment variables.
 | `warn_if_slower_pct` | none | Call a run slower above this percent regardless |
 | `history_table` | `joblens_runs` | Table for `save()` |
 | `steps_table` | `joblens_steps` | Table for `track()` |
+| `warehouse_id` | none | SQL warehouse for system tables outside a job |
+| `query_history_view` | `system.query.history` | Query history table or view |
 | `rates_file`, `billing_view`, `llm_endpoint`, `slack_webhook`, `store_sql_text` | none | See above |
 
 ## Develop
