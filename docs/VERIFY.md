@@ -87,6 +87,16 @@ items below could not be confirmed without a live workspace. Each says how to ch
 | Serving endpoint | `serving_endpoints.query(name, messages=...)` works with chat endpoints and returns `choices[0].message.content`. | Point `llm_endpoint` at a chat endpoint and print the summary. |
 | Prompt injection | A task key or setting value written by someone else cannot make an answer pass the number, link and length checks with a harmful claim. It could still bend the wording. | Name a task with instruction text and read the summary. |
 
+## Packaging and permissions (milestone 8)
+
+| Item | Status | How to check |
+|---|---|---|
+| Wheel installs in a clean environment | Checked: built with `python -m build`, installed into a new venv outside the source tree, imported with `python -I`, ran `joblens --version` and a full `diagnose` with every optional source denied. | CI repeats it on every push. |
+| Oldest supported SDK | Checked: the tests pass on `databricks-sdk` 0.55.0 and later, and fail on 0.50 and earlier (job environments and performance targets are not parsed). The tests use the SDK's own types built from dictionaries, not a live API. | CI runs the tests against 0.55.0. |
+| Python 3.10, 3.11, 3.12 | Not run locally. Only 3.13 was available. Type checking with `mypy --python-version 3.10` passes and no newer syntax is used. | The CI matrix runs them. |
+| Permission levels in the README and docs/ADMIN.md | Written from Databricks documentation, not tested. In particular the cluster events and query history permission names. | Run as a user with only the stated permission. |
+| Unity Catalog volume wheel on serverless | Not tried. | Add the wheel as an environment dependency and import it. |
+
 ## Cost (milestone 3 onward)
 
 Not started in this milestone. Items are added here as each collector is built.

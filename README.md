@@ -37,44 +37,59 @@ Run: https://<workspace>/#job/1/run/100
 
 ## Status
 
-Milestones 1 to 7 of 8 are done. What works today:
+Version 0.1.0. The test suite (about 190 tests, 94% coverage) runs against fixtures built with
+the Databricks SDK's own types, not against a live workspace. Several assumptions about real API
+behaviour are not yet confirmed. They are listed one by one in [docs/VERIFY.md](docs/VERIFY.md)
+with how to check each. Read that file before relying on joblens in production.
 
-- `diagnose(job_id=...)` and `diagnose(run_id=...)`, on classic, serverless and mixed jobs.
-- Comparison against the previous successful runs (median, MAD, robust z-score).
-- Four rules: `code_change`, `data_growth`, `cluster_config_change`, `queue_or_compute_wait`.
-- An HTML card in notebooks (readable in light and dark themes), plain text elsewhere, Markdown
-  for PR comments and Slack, and JSON.
-- `save()` to a Delta history table and `notify()` to a Slack or generic webhook.
-- In-job mode and a ready-made report notebook (`notebooks/report.py`).
-- Every data source is optional and a failed call is listed under limitations instead of
-  stopping the report.
+What it does:
 
-- Input table statistics from Delta history (size, file count, rows written), cluster events
-  (lost nodes, spot preemptions, failed scale-ups, init script time), and cost.
-- Rules `small_files`, `runtime_change` and `spot_instability`, on top of the first four.
+- Explains one run against the job's own recent history (median and MAD, robust z-score), on
+  classic, serverless and mixed jobs, from a notebook, as the last task of a job, or from the
+  command line. `compare()` explains two chosen runs. `sweep()` checks many jobs.
+- Ranks likely causes with a confidence, the share of the slowdown each explains, the evidence,
+  and what to try.
+- Outputs: an HTML card (light and dark safe), plain text, Markdown for PR comments and Slack,
+  JSON, a Delta history table, and a Slack or generic webhook.
+- Every data source is optional. A denied or failed call is listed under limitations and the
+  report still comes out. In `in_job` mode joblens never raises.
 
-- SQL statements from query history, fingerprinted so the same statement is compared across
-  runs, with elapsed time and compute-seconds. Rules `statement_regression`, `new_statement` and
-  `performance_mode_change`.
+## Rules
 
-- `joblens.track()` to time steps inside your own code, and the `step_regression` rule.
+| Rule | Fires when | Needs |
+|---|---|---|
+| `code_change` | the Git commit changed and the run got slower | Jobs API |
+| `cluster_config_change` | node type, worker count, Photon or spot setting changed | Jobs API |
+| `queue_or_compute_wait` | start-up or queue time grew while execution did not | Jobs API |
+| `runtime_change` | the Databricks Runtime or serverless environment version changed | Jobs API |
+| `performance_mode_change` | serverless performance mode changed | Jobs API |
+| `data_growth` | input size grew in proportion to the runtime | table history |
+| `small_files` | the input has many more files for about the same bytes | table history |
+| `spot_instability` | nodes were lost, preempted or failed to start | cluster events |
+| `statement_regression` | a SQL statement got slower than its own history | query history |
+| `new_statement` | a SQL statement appeared that earlier runs did not have | query history |
+| `step_regression` | a step you timed with `track()` got slower | steps table |
+| `data_skew` | one task took far longer than the typical task in a stage | event logs |
+| `spill` | much more data spilled to disk than usual | event logs or query history |
 
-- `sweep()` to check many jobs at once, `compare()` for two chosen runs, and the `joblens`
-  command line.
-
-- Billed cost from the billing system tables, Spark event logs (`data_skew`, `spill` rules), and
-  an optional language model summary with every number checked.
-
-What is left is polish: docs, examples, packaging and a clean-install check. Serverless cost is a
-relative figure (compute-seconds), never dollars.
+Only rules whose data was available can fire, and the report says which sources it lacked.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how rules are scored and how to add one, and
+[docs/ADMIN.md](docs/ADMIN.md) for the permissions each source needs.
 
 ## Install
 
+joblens is not on PyPI yet. Install it from GitHub or from a wheel you build:
+
 ```bash
-pip install -e .          # from a clone
+pip install "git+https://github.com/ven-nbondala-tf/joblens.git"     # from GitHub
+python -m build --wheel && pip install dist/joblens-0.1.0-py3-none-any.whl   # from a clone
 ```
 
-Python 3.10 or newer. Dependencies: `databricks-sdk`, `pyyaml`.
+In Databricks, upload the wheel to a Unity Catalog volume and add it as a task library, or on
+serverless as an environment dependency (`/Volumes/<catalog>/<schema>/<volume>/joblens-0.1.0-py3-none-any.whl`).
+
+Python 3.10 or newer. Dependencies: `databricks-sdk` 0.55 or newer and `pyyaml`. `pyspark` is not
+required. It is only used, when present, for the table, steps, billing and `save()` features.
 
 ## Use
 
@@ -250,7 +265,6 @@ One job failing never stops the others. Each job costs one run read plus its bas
 ### Command line
 
 ```bash
-pip install joblens
 joblens diagnose --job-id 123                       # latest completed run
 joblens diagnose --run-id 456 --format markdown     # text, json, markdown or html
 joblens diagnose --run-id 456 --fail-if-slower 50   # exit code 2 if 50 percent slower or more
@@ -343,8 +357,12 @@ More sources are added in later milestones.
 ```bash
 python3.13 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest --cov=joblens
+pytest --cov                       # fails under 90 percent coverage
 ruff check . && mypy joblens
+python -m build --wheel            # then install dist/*.whl in a fresh venv and run `joblens --version`
 ```
 
-See `docs/VERIFY.md` for what has not been confirmed against a real workspace.
+CI runs the tests on Python 3.10 to 3.13, on the oldest supported SDK, and installs the built
+wheel into a clean environment. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before adding a
+rule or a data source, and [docs/VERIFY.md](docs/VERIFY.md) for what has not been confirmed
+against a real workspace.

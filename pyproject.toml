@@ -8,7 +8,21 @@ version = "0.1.0"
 description = "Explain why a Databricks job run got slower or more expensive."
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["databricks-sdk>=0.40", "pyyaml>=6"]
+keywords = ["databricks", "jobs", "performance", "observability", "data-engineering"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Typing :: Typed",
+  "Intended Audience :: Developers",
+]
+dependencies = ["databricks-sdk>=0.55", "pyyaml>=6"]
+
+[project.urls]
+Homepage = "https://github.com/ven-nbondala-tf/joblens"
+Issues = "https://github.com/ven-nbondala-tf/joblens/issues"
 
 [project.scripts]
 joblens = "joblens.cli:main"
@@ -20,7 +34,7 @@ dev = ["pytest", "pytest-cov", "ruff", "mypy", "types-PyYAML", "build"]
 include = ["joblens*"]
 
 [tool.setuptools.package-data]
-joblens = ["rates.yaml", "py.typed"]
+joblens = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -42,3 +56,11 @@ exclude = ["tests/", "notebooks/", "examples/"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]
+
+[tool.coverage.run]
+source = ["joblens"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true

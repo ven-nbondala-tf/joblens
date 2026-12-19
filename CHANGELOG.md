@@ -21,3 +21,7 @@
 - Milestone 7: billed cost from system tables, Spark event log reading, `data_skew` and `spill`
   rules, spill from query history, and optional language model summaries with every number
   verified against the analysis.
+- Milestone 8: rule scenario matrix (every rule is the top cause on its own scenario), a test that
+  every optional source can be denied, packaging metadata, `databricks-sdk>=0.55` (verified, was
+  a guess of 0.40), coverage gate at 90 percent, CI, docs/ARCHITECTURE.md, docs/ADMIN.md and an
+  example rates file. Install instructions no longer claim a PyPI release.

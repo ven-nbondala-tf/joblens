@@ -1,0 +1,5 @@
+# Your own prices, in dollars per node hour. joblens never ships prices.
+# Use it with: joblens.diagnose(..., rates_file="rates.yaml")
+node_types:
+  i3.xlarge: 0.50
+  m5.xlarge: 0.35
