@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .. import fmt
 from ..models import StatementDiff, Suspect
 from .base import Ctx
 
@@ -37,8 +38,13 @@ def statement_regression(ctx: Ctx) -> list[Suspect]:
     return [
         Suspect(
             rule="statement_regression",
-            title=f"{len(rows)} SQL statement(s) got slower, the worst from "
-            f"{top.baseline_s:.0f}s to {top.target_s:.0f}s",
+            title=(
+                f"A SQL statement went from {fmt.seconds(top.baseline_s)} to "
+                f"{fmt.seconds(top.target_s)}"
+                if len(rows) == 1
+                else f"{len(rows)} SQL statements got slower; the worst went from "
+                f"{fmt.seconds(top.baseline_s)} to {fmt.seconds(top.target_s)}"
+            ),
             confidence=ctx.confidence(0.8 if share and share >= 0.5 else 0.65),
             explained_share=share,
             evidence={"statements": _evidence(rows), "seconds_added": round(added, 1)},
@@ -67,7 +73,10 @@ def new_statement(ctx: Ctx) -> list[Suspect]:
     return [
         Suspect(
             rule="new_statement",
-            title=f"{len(rows)} SQL statement(s) not seen in earlier runs added {added:.0f}s",
+            title=(
+                f"{len(rows)} new SQL statement{'s' if len(rows) > 1 else ''} added "
+                f"{fmt.seconds(added)}"
+            ),
             confidence=ctx.confidence(0.7 if share and share >= 0.4 else 0.5),
             explained_share=share,
             evidence={"statements": _evidence(rows), "seconds_added": round(added, 1)},

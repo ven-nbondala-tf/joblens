@@ -38,11 +38,11 @@ def normal():
 def test_html_card_content():
     r, _ = regressed()
     html = r.to_html()
-    assert "REGRESSED" in html and r.headline in html
-    assert "The code changed" in html and "What to try" in html
+    assert "Slower than usual" in html and r.headline in html
+    assert "Code change in commit" in html and "Next steps" in html
     assert 'href="https://github.com/acme/etl/compare/aaa111...bbb222"' in html
-    assert "<details" in html and "metrics compared" in html
-    assert "Limitations" in html and "Cost" in html
+    assert "<details" in html and "compared metrics" in html
+    assert "What joblens could not check" in html and "Cost" in html
 
 
 def test_html_escapes_everything_and_blocks_script_urls():
@@ -77,7 +77,7 @@ def test_html_has_no_external_resources_and_theme_neutral_css():
 def test_html_renders_with_no_suspects_metrics_or_baseline():
     r = diagnose(run_id=TARGET_ID, client=FakeW([run_dict(TARGET_ID, index=10)]))
     html = r.to_html()
-    assert "NO HISTORY" in html and "metrics compared" not in html
+    assert "Not enough history" in html and "compared metrics" not in html
 
 
 def test_html_show_all_metrics_opens_details():
@@ -92,13 +92,13 @@ def test_markdown_github_and_slack():
     r, _ = regressed()
     gh = r.to_markdown()
     assert (
-        gh.startswith("**joblens: job 1 nightly**")
+        gh.startswith("**nightly** \u00b7 job 1, run 100")
         and "| Metric |" in gh
-        and "[Open the run](" in gh
+        and "[Open run](" in gh
     )
     sl = r.to_markdown("slack")
-    assert sl.startswith("*joblens: job 1 nightly*") and "|---" not in sl and "|Open the run>" in sl
-    assert "The code changed" in gh and "No input size data" in gh
+    assert sl.startswith("*nightly*") and "|---" not in sl and "|Open run>" in sl
+    assert "Code change in commit" in gh and "No input size data" in gh
 
 
 # ------------------------------------------------------------------------- history
@@ -209,7 +209,7 @@ def test_notify_posts_slack_markdown_when_regressed():
     with webhook_server() as (base, got):
         assert r.notify(slack_webhook=f"{base}/services/T/B/secretpart") is True
     assert got[0]["path"].endswith("secretpart")
-    assert got[0]["json"]["text"].startswith("*joblens: job 1")
+    assert got[0]["json"]["text"].startswith("*nightly* \u00b7 job 1")
 
 
 def test_notify_skips_when_not_regressed_unless_asked():
@@ -274,7 +274,7 @@ def test_show_uses_display_html_when_available(monkeypatch, capsys):
 def test_show_falls_back_to_text_without_a_notebook(monkeypatch, capsys):
     monkeypatch.setattr(context, "find_display_html", lambda: None)
     regressed()[0].show()
-    assert "REGRESSED" in capsys.readouterr().out
+    assert "Slower than usual" in capsys.readouterr().out
 
 
 def test_show_falls_back_when_display_raises(monkeypatch, capsys):
@@ -283,7 +283,7 @@ def test_show_falls_back_when_display_raises(monkeypatch, capsys):
 
     monkeypatch.setattr(context, "find_display_html", lambda: boom)
     regressed()[0].show()
-    assert "Suspects" in capsys.readouterr().out
+    assert "Most likely cause" in capsys.readouterr().out
 
 
 # ------------------------------------------------------------------- raise_if_slower
@@ -369,7 +369,7 @@ def test_html_formats_before_after_evidence_readably():
         html = diagnose(run_id=TARGET_ID, client=w).to_html()
     finally:
         api.ENRICHERS[:] = []
-    assert "100.0 GiB &rarr; 250.0 GiB (+150%)" in html and "107374182400" not in html
+    assert "100.0 GiB \u2192 250.0 GiB (+150%)" in html and "107374182400" not in html
 
 
 def test_markdown_neutralises_injected_slack_and_github_syntax():
@@ -385,7 +385,7 @@ def test_markdown_neutralises_injected_slack_and_github_syntax():
     r.run_page_url = "https://ok.example/run/1"
     sl = r.to_markdown("slack")
     assert "<!channel>" not in sl and "<https://evil" not in sl and "&lt;!channel&gt;" in sl
-    assert sl.count("<") == 1 and "|Open the run>" in sl  # only the trusted run link
+    assert sl.count("<") == 1 and "|Open run>" in sl  # only the trusted run link
     gh = r.to_markdown()
     outside_code = re.sub(r"`[^`]*`", "", gh)  # text inside a code span is rendered literally
     assert "<!channel>" not in gh and "\\<" in gh and "[l](https://e)" not in outside_code
@@ -394,6 +394,6 @@ def test_markdown_neutralises_injected_slack_and_github_syntax():
         for line in gh.splitlines()
     )
     r.run_page_url = "https://ok.example/a b|c)"
-    assert "Open the run" not in r.to_markdown()
+    assert "Open run" not in r.to_markdown()
     r.run_page_url = "javascript:alert(1)"
-    assert "Open the run" not in r.to_markdown("slack")
+    assert "Open run" not in r.to_markdown("slack")

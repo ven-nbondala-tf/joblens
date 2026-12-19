@@ -148,7 +148,8 @@ def test_report_serialises_and_renders():
     data = json.loads(r.to_json())
     assert data["status"] == "regressed" and data["suspects"][0]["rule"] == "code_change"
     text = render_text(r)
-    assert "REGRESSED" in text and "Suspects" in text and "Limitations" in text
+    assert "Slower than usual" in text and "Most likely cause" in text
+    assert "What joblens could not check" in text
     assert render_text(r, show_all_metrics=True).count("\n") >= text.count("\n")
 
 

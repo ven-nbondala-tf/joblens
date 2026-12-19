@@ -1,139 +1,174 @@
 # joblens
 
-Explain why a Databricks job run got slower or more expensive.
+**Find out why a Databricks job run got slower or more expensive.**
 
-Most debugging tools look at failed jobs. `joblens` looks at jobs that **succeed but quietly get
-slower**. It compares a run with that job's own recent history and tells you, in plain English,
-what changed, with the numbers behind it and what to try.
+A job that fails gets attention. A job that still succeeds but now takes 45 minutes instead of 20
+usually doesn't, until someone notices the bill or a downstream dashboard is late. joblens compares
+a run with that job's own recent runs and tells you what changed, how sure it is, and what to try
+next.
 
-```text
-joblens | job 1 nightly | run 100 | adhoc
-[REGRESSED] +100% runtime (40 min vs a usual 20 min)
+![A joblens report for a job that got slower after a code change](docs/images/code-change-light.png)
 
-This run took 40 min against a usual 20 min (+100%). The most likely cause: The code changed
-and the run got slower (confidence 60%). The commit changed from aaa111 to bbb222. Slower
-tasks: load (+1198 s). It explains about 100% of the extra time.
+<sub>Sample report rendered from an offline scenario (`scripts/render_samples.py`). The job, ids
+and numbers are made up. [Dark theme](docs/images/code-change-dark.png) ·
+[two possible causes](docs/images/mixed-causes-light.png) ·
+[serverless SQL](docs/images/serverless-statement-light.png) ·
+[normal run](docs/images/normal-light.png)</sub>
 
-Suspects (most likely first)
-  1. The code changed and the run got slower  [confidence 60%, explains 100%]
-       - Look first at task 'load', which added 1198s.
-       - Review the diff between the two commits, starting with the regressed tasks.
-       - Re-run the previous commit to confirm the change is the cause.
+## Contents
 
-Changed metrics
-  exec_total_s                                   20 min -> 40 min     +102%
-  git.commit                                 aaa111 -> bbb222
-  tasks_total_s                                  20 min -> 40 min     +100%
-  wall_s                                         20 min -> 40 min     +100%
-  task.load.duration_s                           20 min -> 40 min     +100%
-
-Cost: Cost not available
-
-Limitations
-  - No input size data was available, so data growth and file counts could not be checked.
-
-Run: https://<workspace>/#job/1/run/100
-```
-
-## Status
-
-Version 0.1.0. The test suite (about 190 tests, 94% coverage) runs against fixtures built with
-the Databricks SDK's own types, not against a live workspace. Several assumptions about real API
-behaviour are not yet confirmed. They are listed one by one in [docs/VERIFY.md](docs/VERIFY.md)
-with how to check each. Read that file before relying on joblens in production.
-
-What it does:
-
-- Explains one run against the job's own recent history (median and MAD, robust z-score), on
-  classic, serverless and mixed jobs, from a notebook, as the last task of a job, or from the
-  command line. `compare()` explains two chosen runs. `sweep()` checks many jobs.
-- Ranks likely causes with a confidence, the share of the slowdown each explains, the evidence,
-  and what to try.
-- Outputs: an HTML card (light and dark safe), plain text, Markdown for PR comments and Slack,
-  JSON, a Delta history table, and a Slack or generic webhook.
-- Every data source is optional. A denied or failed call is listed under limitations and the
-  report still comes out. In `in_job` mode joblens never raises.
-
-## Rules
-
-| Rule | Fires when | Needs |
-|---|---|---|
-| `code_change` | the Git commit changed and the run got slower | Jobs API |
-| `cluster_config_change` | node type, worker count, Photon or spot setting changed | Jobs API |
-| `queue_or_compute_wait` | start-up or queue time grew while execution did not | Jobs API |
-| `runtime_change` | the Databricks Runtime or serverless environment version changed | Jobs API |
-| `performance_mode_change` | serverless performance mode changed | Jobs API |
-| `data_growth` | input size grew in proportion to the runtime | table history |
-| `small_files` | the input has many more files for about the same bytes | table history |
-| `spot_instability` | nodes were lost, preempted or failed to start | cluster events |
-| `statement_regression` | a SQL statement got slower than its own history | query history |
-| `new_statement` | a SQL statement appeared that earlier runs did not have | query history |
-| `step_regression` | a step you timed with `track()` got slower | steps table |
-| `data_skew` | one task took far longer than the typical task in a stage | event logs |
-| `spill` | much more data spilled to disk than usual | event logs or query history |
-
-Only rules whose data was available can fire, and the report says which sources it lacked.
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how rules are scored and how to add one, and
-[docs/ADMIN.md](docs/ADMIN.md) for the permissions each source needs.
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Five ways to run it](#five-ways-to-run-it)
+- [Everything you can pass to `diagnose`](#everything-you-can-pass-to-diagnose)
+- [Reading the report](#reading-the-report)
+- [Run it as the last task of a job](#run-it-as-the-last-task-of-a-job)
+- [Time the steps inside a task](#time-the-steps-inside-a-task)
+- [Compare two runs, sweep many jobs, command line](#compare-two-runs)
+- [Input tables, cost, SQL statements, skew and spill](#input-tables)
+- [What each data source needs](#what-each-data-source-needs)
+- [What it can and cannot tell you](#what-it-can-and-cannot-tell-you)
+- [Configuration](#configuration)
+- [Develop](#develop)
 
 ## Install
 
-joblens is not on PyPI yet. Install it from GitHub or from a wheel you build:
+joblens is not on PyPI yet. Install it from GitHub, or build a wheel and put it in a Unity Catalog
+volume so every cluster can use it.
 
 ```bash
-pip install "git+https://github.com/ven-nbondala-tf/joblens.git"     # from GitHub
-python -m build --wheel && pip install dist/joblens-0.1.0-py3-none-any.whl   # from a clone
+pip install "git+https://github.com/ven-nbondala-tf/joblens.git"
 ```
 
-In Databricks, upload the wheel to a Unity Catalog volume and add it as a task library, or on
-serverless as an environment dependency (`/Volumes/<catalog>/<schema>/<volume>/joblens-0.1.0-py3-none-any.whl`).
+```bash
+git clone https://github.com/ven-nbondala-tf/joblens.git && cd joblens
+python -m build --wheel                     # dist/joblens-0.1.0-py3-none-any.whl
+databricks fs cp dist/joblens-0.1.0-py3-none-any.whl dbfs:/Volumes/<catalog>/<schema>/<volume>/
+```
 
-Python 3.10 or newer. Dependencies: `databricks-sdk` 0.55 or newer and `pyyaml`. `pyspark` is not
-required. It is only used, when present, for the table, steps, billing and `save()` features.
+In a notebook: `%pip install /Volumes/<catalog>/<schema>/<volume>/joblens-0.1.0-py3-none-any.whl`.
+In a job: add the same path as a task library (classic compute) or as an environment dependency
+(serverless).
 
-## Use
+Needs Python 3.10 or newer, `databricks-sdk` 0.55 or newer and `pyyaml`. `pyspark` is optional; it
+is only used, when present, for table statistics, tracked steps, billing and `save()`.
+
+## Quick start
+
+In any Databricks notebook:
 
 ```python
 from joblens import diagnose
 
-diagnose(job_id=123).show()  # latest completed run vs the previous 10 successful runs
-diagnose(run_id=98765, baseline=20).show()  # a specific run, 20 runs of history
+diagnose(job_id=123).show()
 ```
 
-Authentication uses the Databricks SDK default: it works as is inside a notebook or a job, and
-on a laptop it reads your profile or `DATABRICKS_*` environment variables.
+That compares the job's latest completed run with its previous 10 successful runs and shows the
+report. Inside Databricks you are already signed in. On a laptop joblens uses your Databricks CLI
+profile or `DATABRICKS_HOST` / `DATABRICKS_TOKEN`.
 
-### The report object
+## Five ways to run it
+
+| How | When it fits | Changes to your job |
+|---|---|---|
+| [In a notebook](#quick-start): `diagnose(job_id=...)` | "Why was last night's run slow?" | None |
+| [As the last task of the job](#run-it-as-the-last-task-of-a-job) | Every run checks itself and can post to Slack | One extra task |
+| [Inside your code](#time-the-steps-inside-a-task): `joblens.track(...)` | You want to know which step inside a task got slower | A few lines |
+| [Sweep](#sweep): `joblens.sweep(...)` | Check all of a team's jobs once a day | None |
+| [Command line](#command-line): `joblens diagnose ...` | From a laptop, or as a check in CI | None |
+
+All five produce the same report and can write to the same history table.
+
+## Everything you can pass to `diagnose`
+
+```python
+diagnose(job_id=None, run_id=None, *, baseline=None, baseline_since=None, match_params=False,
+         mode="adhoc", self_task_key=None, warn_if_slower_pct=None, inputs=None,
+         baseline_run_ids=None, collectors=True, client=None, spark=None, **settings)
+```
+
+| Argument | What it does | Example |
+|---|---|---|
+| `job_id` | Check the job's latest completed run. | `diagnose(job_id=123)` |
+| `run_id` | Check one specific run. `job_id` is then optional. | `diagnose(run_id=98765)` |
+| `baseline` | How many earlier successful runs to compare with (default 10). | `baseline=20` |
+| `baseline_since` | Only compare with runs newer than this (`30m`, `24h`, `14d`, `2w`). | `baseline_since="14d"` |
+| `match_params` | Only compare with runs that had the same job parameters. Useful when one job runs with different inputs. | `match_params=True` |
+| `inputs` | The tables the job reads, for exact input size and file counts. Needs a Spark session. | `inputs=["main.sales.orders"]` |
+| `baseline_run_ids` | Compare with runs you pick instead of recent history. Same as `joblens.compare`. | `baseline_run_ids=[111, 112]` |
+| `mode` | `"in_job"` when called from inside the run being checked. Never raises in that mode. | `mode="in_job"` |
+| `self_task_key` | In `in_job` mode, the joblens task itself, so it is left out. | `self_task_key="joblens_report"` |
+| `warn_if_slower_pct` | Call the run slower once it is this many percent slower, even if the change is within normal variation. | `warn_if_slower_pct=30` |
+| `collectors` | `False` uses the Jobs API only: faster, fewer permissions, fewer checks. | `collectors=False` |
+| `rates_file` | Your prices per node type, for a dollar estimate. | `rates_file="rates.yaml"` |
+| `billing_view` | Billing table or view for billed cost. | `billing_view="system.billing.usage"` |
+| `store_sql_text` | Show normalized SQL text (literals removed) instead of a statement type and id. | `store_sql_text=True` |
+| `llm_endpoint` | Serving endpoint that rewrites the summary. Off by default. | `llm_endpoint="databricks-meta-llama-3-3-70b-instruct"` |
+| `client`, `spark` | Pass your own `WorkspaceClient` or `SparkSession`. Normally not needed. | `client=WorkspaceClient(profile="prod")` |
+
+Any [setting](#configuration) can also be passed this way for one call.
+
+## Reading the report
+
+```text
+orders_daily (job 4182, run 9120455, classic compute)
+Slower than usual: 44 min instead of the usual 21 min (+114%)
+
+This run took 44 min, 24 min longer than the usual 21 min. The most likely reason is a code
+change: task transform_orders became 24 min slower after the commit changed from 4e1c2a9 to
+b93d07e.
+
+Most likely cause
+  Code change in commit b93d07e
+  High confidence · accounts for nearly all of the slowdown
+    Commit                 4e1c2a9 -> b93d07e
+    Branch                 main
+    Task transform_orders  +24 min
+    Input size and compute did not change.
+  Next steps
+    1. Start with task transform_orders, which took 24 min longer.
+    2. Review the diff between the two commits, starting with the code those tasks run.
+    3. Re-run the previous commit on the same input to confirm the change is the cause.
+```
+
+The full sample is in [docs/samples/code-change.txt](docs/samples/code-change.txt). How to read it:
+
+- **Usual** is the median of the earlier runs, not the average, so one bad night does not move it.
+- **Slower than usual** means the change is outside the job's normal run-to-run variation, and at
+  least 5 seconds and 10 percent. Small wobbles are reported as normal.
+- **Confidence** (high, medium, low) is how strongly the data points at that cause. **Accounts
+  for** is how much of the extra time it covers. Two causes can each cover most of the slowdown
+  (fewer workers *and* more data in the same run), so read them together.
+- **What changed** lists only what moved. Expand **All compared metrics** for everything.
+- **What joblens could not check** lists the sources it could not read and why. A cause that
+  needs a missing source cannot be found, so look here before concluding "nothing changed".
+
+Other outputs of the same report:
 
 ```python
 r = diagnose(job_id=123)
-r.show()  # HTML card in a notebook, text elsewhere
-r.show(all_metrics=True)  # include every compared metric
-r.to_markdown()  # GitHub flavour; r.to_markdown("slack") for Slack
-r.to_html()
-r.to_json()
-r.to_dict()
-r.save("team_ops.joblens_runs")  # append one row, creates the table
+r.show()                       # card in a notebook, text elsewhere
+r.show(all_metrics=True)       # every compared metric
+print(r.to_text())             # plain text
+r.to_markdown()                # GitHub pull request comment; r.to_markdown("slack") for Slack
+r.to_html(); r.to_json(); r.to_dict()
+r.save("team_ops.joblens_runs")                     # append to a Delta history table
 r.notify(slack_webhook="https://hooks.slack.com/services/...", only_if_regressed=True)
+r.raise_if_slower(50)          # raise if 50 percent or more slower
 ```
 
-![The report card in a light notebook theme](docs/images/card-light.png)
+## Run it as the last task of a job
 
-![The same card in a dark theme](docs/images/card-dark.png)
-
-Several suspects can each explain most of the slowdown, so their shares may overlap. Confidence
-tells you how much to trust each one.
-
-### As the last task of a job
-
-Add `notebooks/report.py` as the last task, with `run_if: ALL_DONE`:
+Import [`notebooks/report.py`](notebooks/report.py) into your workspace (for example
+`/Workspace/Shared/joblens/report`) and add it as the last task, with `run_if: ALL_DONE` so it runs
+even when an earlier task fails:
 
 ```yaml
 - task_key: joblens_report
   depends_on: [{task_key: load}, {task_key: transform}]
   run_if: ALL_DONE
   notebook_task:
-    notebook_path: /Shared/joblens/report
+    notebook_path: /Workspace/Shared/joblens/report
     base_parameters:
       job_id: "{{job.id}}"
       run_id: "{{job.run_id}}"
@@ -143,72 +178,30 @@ Add `notebooks/report.py` as the last task, with `run_if: ALL_DONE`:
       slack_secret: team-ops/joblens-slack-webhook    # <secret scope>/<key>
 ```
 
-Or in code:
+A full bundle fragment is in [examples/demo_in_job_task.yml](examples/demo_in_job_task.yml). The
+same thing in code:
 
 ```python
-r = diagnose(
-    job_id=..., run_id=..., mode="in_job", self_task_key="joblens_report", warn_if_slower_pct=50
-)
+r = diagnose(job_id=..., run_id=..., mode="in_job", self_task_key="joblens_report",
+             warn_if_slower_pct=50)
 r.show()
 r.save("team_ops.joblens_runs")
 r.notify(slack_webhook=..., only_if_regressed=True)
 ```
 
-In `in_job` mode:
+What to expect:
 
 - The run is still going, so only finished tasks are compared, against the same tasks in earlier
-  runs. The joblens task itself is left out.
-- `diagnose`, `save` and `notify` never raise. A failure is listed under limitations, so joblens
-  cannot fail your run.
-- Cost is not shown yet, because billing data lags by hours. Cost estimates arrive in a later
-  milestone and will be labelled as estimates.
-- To fail the task on purpose, call `r.raise_if_slower(50)` (50 means 50 percent slower). The
-  notebook does this when you set the `fail_if_slower_pct` widget. It is off by default.
-- Keep the Slack webhook in a secret scope and pass `slack_secret`, so the URL never sits in the
-  job configuration. joblens never logs or stores the URL.
+  runs.
+- joblens never fails your job. `diagnose`, `save` and `notify` catch their own errors and list
+  them in the report. To fail the task on purpose, set the `fail_if_slower_pct` widget (or call
+  `r.raise_if_slower(50)`). It is off by default.
+- Billing data arrives hours after a run, so a report written during the run shows node-hours or
+  an estimate, not billed cost.
+- Keep the Slack webhook in a secret scope and pass `slack_secret`. joblens never logs or stores
+  the URL.
 
-### The history table
-
-`save()` appends one row per report: `generated_at, job_id, job_name, run_id, mode,
-compute_type, status, headline, summary, top_cause, top_confidence, duration_s,
-baseline_median_duration_s, duration_change_pct, cost_value, cost_kind, cost_change_pct,
-suspects_json, metrics_json, limitations_json, baseline_run_ids, joblens_version`. The default
-table is `joblens_runs` in the current catalog and schema (`JOBLENS_HISTORY_TABLE` or
-`joblens.configure(history_table=...)` to change it). `metrics_json` keeps only flagged metrics.
-
-### Input tables and cost
-
-```python
-r = diagnose(job_id=123, inputs=["main.sales.orders"])  # exact; needs SELECT and a Spark session
-```
-
-Without `inputs`, joblens looks for a task parameter such as `input_table`, then reads the
-notebook source for `FROM`/`JOIN` and `spark.read.table(...)`. Tables found that way are marked
-as guesses in the limitations. File and byte counts for earlier runs are rebuilt from the table
-history, so they can be approximate when a table was overwritten.
-
-Cost is shown in node-hours (workers plus driver, times task time), which is enough to see that a
-run used more compute than usual. For dollars, give a rates file with your own prices:
-
-```yaml
-node_types:
-  i3.xlarge: 0.50     # dollars per node hour, your number
-```
-
-`diagnose(..., rates_file="rates.yaml")` then reports an estimate, labelled as an estimate.
-Pass `collectors=False` to skip all optional sources.
-
-### SQL statements
-
-For tasks on serverless compute or a SQL warehouse, joblens lists the statements the run issued
-(through the query history API, matched to the run by job run id) and fingerprints them: case,
-whitespace, comments, literals and `IN (...)` or `VALUES` lists are ignored, so
-`WHERE d = '2026-01-01'` and `WHERE d = '2026-01-02'` are the same statement. Each statement is
-compared with the same statement in earlier runs. The report shows regressed and new statements.
-The statement text is not stored or shown unless you set `store_sql_text=True`. Even then it is
-the normalized text with literals removed.
-
-### Timing steps in your code
+## Time the steps inside a task
 
 When the report says a task got slower but not why, time the steps inside it:
 
@@ -220,137 +213,178 @@ joblens.set_run(job_id=dbutils.widgets.get("job_id"), run_id=dbutils.widgets.get
 with joblens.track("load_orders"):
     df = spark.table("main.sales.orders")
 
-
 @joblens.track("transform")
 def transform(df): ...
-
 
 joblens.flush()  # one write to the steps table, at the end of the task
 ```
 
-- `run_id` is the id of the whole job run (`{{job.run_id}}`), the same one `diagnose` uses. Without
-  it, steps cannot be matched to a run and `flush()` skips them.
-- Timings stay in memory until `flush()`, so a step costs no table write. Call `flush()` at the
-  end of the task, or use `track(..., flush=True)` for a step you must not lose.
-- `track` never fails your code. An exception inside the block passes through unchanged and the
+- Pass the job's `{{job.id}}` and `{{job.run_id}}` as task parameters. Without the run id, steps
+  cannot be matched to a run and `flush()` skips them.
+- Timings stay in memory until `flush()`. Use `track(..., flush=True)` for a step you must not lose.
+- `track` never breaks your code. An exception inside the block passes through unchanged and the
   step is recorded as failed.
-- The steps table is `joblens_steps` (`steps_table=` or `JOBLENS_STEPS_TABLE` to change it). If it
-  does not exist, `diagnose` skips steps quietly.
-- A step is flagged when it takes at least 1.5 times its earlier median and 5 seconds longer.
+- Steps go to `joblens_steps` (change with `steps_table=` or `JOBLENS_STEPS_TABLE`). The next
+  `diagnose` picks them up and reports the steps that got slower.
 
-### Compare two runs
+## Compare two runs
 
 ```python
-joblens.compare(baseline_run_id=111, run_id=222)  # bad run against one good run
-joblens.compare([111, 112, 113], 222)  # against a set you choose
+joblens.compare(baseline_run_id=111, run_id=222)  # a bad run against one good run
+joblens.compare([111, 112, 113], 222)             # against runs you choose
 ```
 
-With a single baseline run, confidence is capped, because one run says nothing about normal
-variation. Use `diagnose` when you want the job's own recent history.
+With one baseline run, confidence is capped, because one run says nothing about normal variation.
 
 ### Sweep
 
 ```python
-res = joblens.sweep(since="1d")  # latest run of each job you can see, started in the last day
+res = joblens.sweep(since="1d")                     # the latest run of each job you can see
 res = joblens.sweep([123, 456], only_regressed=True)
-print(res.to_text())  # worst first
-res.regressed
-res.skipped
-res.errors  # reports, jobs with no recent run, jobs that failed
+print(res.to_text())                                # worst first
+res.regressed, res.skipped, res.errors
 ```
 
-One job failing never stops the others. Each job costs one run read plus its baseline, so keep
-`max_jobs` (default 50) and `workers` (default 4) modest to stay under API rate limits.
+One job failing never stops the others. Keep `max_jobs` (default 50) and `workers` (default 4)
+modest to stay under API rate limits.
 
 ### Command line
 
 ```bash
-joblens diagnose --job-id 123                       # latest completed run
-joblens diagnose --run-id 456 --format markdown     # text, json, markdown or html
-joblens diagnose --run-id 456 --fail-if-slower 50   # exit code 2 if 50 percent slower or more
+joblens diagnose --job-id 123
+joblens diagnose --run-id 456 --format markdown -o report.md     # text, json, markdown or html
+joblens diagnose --job-id 123 --baseline 20 --baseline-since 14d --match-params
+joblens diagnose --job-id 123 --inputs main.sales.orders,main.sales.customers
+joblens diagnose --run-id 456 --fail-if-slower 50                # exit code 2 if 50% slower or more
 joblens compare 111 222
 joblens sweep --since 1d --only-regressed --fail-on-regression
-joblens diagnose --job-id 123 --profile prod -o report.md --format markdown
+joblens diagnose --job-id 123 --profile prod
 ```
 
-Authentication is the standard Databricks one (environment variables, `~/.databrickscfg`, or
-`--profile`). Exit codes: 0 success, 1 error (no auth, unknown run), 2 a threshold you set was
-exceeded, 64 bad usage. From a laptop there is no Spark session, so table statistics, tracked steps
-and `save()` are unavailable there. Everything from the Jobs API, cluster events and query history
-still works.
+Exit codes: 0 success, 1 error (no auth, unknown run), 2 a threshold you set was exceeded, 64 bad
+usage. From a laptop there is no Spark session, so table statistics, tracked steps and `save()`
+are skipped. Everything from the Jobs API, cluster events and query history still works.
 
-### Billed cost
+## Input tables
 
 ```python
-joblens.configure(billing_view="system.billing.usage")  # or your own view with the same columns
+diagnose(job_id=123, inputs=["main.sales.orders"])   # exact; needs SELECT and a Spark session
 ```
 
-The cost then comes from the billing table for this run: DBUs times the list price, shown as
-"Billed cost at list price". It does not include discounts or cloud infrastructure cost. Billing
-rows arrive hours after a run ends, so a recent run falls back to the estimate and the report says
-so. Needs SELECT on the billing view and `system.billing.list_prices`, and a Spark session.
+Without `inputs`, joblens looks for a task parameter such as `input_table`, then reads the notebook
+source for `FROM`, `JOIN` and `spark.read.table(...)`. Tables found that way are marked as guesses.
+Counts for earlier runs are rebuilt from the table history, so they can be approximate after an
+overwrite.
+
+### Cost
+
+- **Node-hours** (default): workers plus driver, times task time. Enough to see that a run used
+  more compute than usual. Not dollars.
+- **Estimate**: give your own prices and joblens reports dollars, labelled as an estimate:
+  ```yaml
+  node_types:
+    i3.xlarge: 0.50     # dollars per node-hour, your number
+  ```
+  `diagnose(..., rates_file="rates.yaml")`. joblens ships no prices.
+- **Billed**: `joblens.configure(billing_view="system.billing.usage")`, or your own view with the
+  same columns. DBUs times list price, without discounts or cloud infrastructure. Needs SELECT on
+  the view and `system.billing.list_prices`, and a Spark session. A recent run falls back to the
+  estimate until billing rows arrive.
+- **Serverless**: there is no cluster to price, so joblens shows SQL compute time from query
+  history, or billed cost if a billing view is set.
+
+### SQL statements
+
+For serverless and SQL warehouse tasks joblens reads the statements the run issued from query
+history and matches each one with the same statement in earlier runs. Literals, `IN (...)` lists,
+case and comments are ignored, so `WHERE d = '2026-01-01'` and `WHERE d = '2026-01-02'` are the
+same statement. Statement text is not stored or shown unless you set `store_sql_text=True`, and
+even then literals are removed.
 
 ### Skew and spill
 
-- **Spark event logs.** If the job cluster delivers logs to a Volume or DBFS path
-  (`cluster_log_conf`), joblens reads the event logs and measures, per stage, how much slower the
-  slowest task was than the typical task (`data_skew`) and how much was spilled to disk (`spill`).
-  Reading stops at 200 MB of logs per cluster and the report says so. S3 and other destinations
-  are not read.
-- **Query history.** For SQL on serverless or a warehouse, spill comes from the statement metrics
-  with no setup.
+- **Spark event logs**: if the job cluster delivers logs to a volume or DBFS path
+  (`cluster_log_conf`), joblens measures how much slower the slowest task in a stage was than the
+  typical task, and how much spilled to disk. It reads at most 200 MB of logs per cluster. S3 and
+  other destinations are not read.
+- **Query history**: for serverless SQL, spill comes from the statement metrics with no setup.
 
-### Language model summary (optional, off by default)
+### Model-written summary (optional)
 
 ```python
-joblens.configure(
-    llm_endpoint="databricks-meta-llama-3-3-70b-instruct"
-)  # a serving endpoint in your workspace
+joblens.configure(llm_endpoint="databricks-meta-llama-3-3-70b-instruct")
 ```
 
-- The model receives only facts joblens computed: status, durations, the top three causes with
-  their confidence and evidence line. It never receives SQL text, parameter values, the job name or
-  ids, or links. Task keys and setting values from your job can appear in the evidence, so treat
-  them as part of what the endpoint sees.
-- The answer replaces the template summary only if every number in it appears in the facts, it has
-  no link or code, and it is under 700 characters. Otherwise the template stays and the report lists
-  why. The numbers therefore always come from the analysis.
-- This check does not catch a wrong claim made without numbers, such as the wrong cause named in
-  words. Read the ranked causes, not only the summary.
-- A call that takes longer than 30 seconds or fails is skipped. The default is no model.
+The model receives only what joblens computed (status, durations, the top three causes with their
+evidence). It never receives SQL text, parameter values, job names, ids or links. Its answer is
+used only if every number in it appears in those facts, it has no link or code, and it is under 700
+characters. It can still name the wrong cause in words, so read the ranked causes too.
 
 ## What each data source needs
 
-| Source | Needs | If missing |
+| Source | Needs | If it is missing |
 |---|---|---|
 | Jobs API | Can View on the job | The report says which call was denied. |
-| Table history | SELECT on the input tables, Spark session | Table skipped, limitation added. |
-| Query history | Can View on the warehouse, or your own queries on serverless | Statement checks skipped, limitation added. |
-| Steps table | SELECT on the steps table, Spark session | Steps skipped. Silent if the table does not exist. |
-| Billing | SELECT on the billing view and `system.billing.list_prices`, Spark session | Estimate used, limitation added. |
-| Spark event logs | Read access to the cluster log destination | Skew and spill skipped. |
+| Table history | SELECT on the input tables, Spark session | Input checks skipped. |
+| Query history | Can View on the warehouse, or your own queries on serverless | Statement checks skipped. |
+| Cluster events | Can Attach To or Can Manage on the cluster (classic only) | Spot and scaling checks skipped. |
+| Steps table | SELECT on the steps table, Spark session | Steps skipped, silently if the table does not exist. |
+| Billing | SELECT on the billing view and `system.billing.list_prices`, Spark session | Node-hours or estimate used. |
+| Spark event logs | Read access to the cluster log destination | Skew and spill checks skipped. |
 | Model summary | CAN QUERY on the serving endpoint | Template summary used. |
-| Cluster events | Can Attach To or Can Manage on the cluster, classic tasks only | Events skipped, limitation added. |
-| `save()` | Permission to create or append to the table, and a Spark session | Raises, or in `in_job` mode adds a limitation. |
-| `notify()` | An https webhook URL | Raises, or in `in_job` mode adds a limitation. |
+| `save()` | Create or append on the table, Spark session | Raises, or in `in_job` mode is listed in the report. |
+| `notify()` | An https webhook URL | Raises, or in `in_job` mode is listed in the report. |
 
-More sources are added in later milestones.
+Admins: [docs/ADMIN.md](docs/ADMIN.md) has the grants, a billing view and log delivery setup.
+
+## What it can and cannot tell you
+
+- joblens finds causes it has data for. No git source on the job means no `code_change`; no input
+  tables means no `data_growth` or `small_files`; no log delivery means no skew. The report lists
+  what it could not check.
+- It explains the run against the job's own history. A job that has always been slow looks normal.
+- Fewer than 3 earlier successful runs still gives a report, with lower confidence and a note.
+- It has been tested against recorded API responses, not every workspace setup.
+  [docs/VERIFY.md](docs/VERIFY.md) lists each assumption about the Databricks APIs and how to check
+  it in your workspace. If something looks wrong, please
+  [open an issue](https://github.com/ven-nbondala-tf/joblens/issues) with the text output.
+
+### Causes it checks
+
+| Cause | Shows up when | Needs |
+|---|---|---|
+| Code change | the Git commit changed and the run got slower | Jobs API (job runs from Git) |
+| Compute change | node type, worker count, Photon or spot setting changed | Jobs API |
+| Waiting for compute | queue or start-up time grew while execution did not | Jobs API |
+| Runtime change | Databricks Runtime or serverless environment version changed | Jobs API |
+| Performance mode change | serverless performance mode changed | Jobs API |
+| More input data | input size grew in line with the runtime | table history |
+| Small files | many more files for about the same bytes | table history |
+| Lost nodes | nodes lost, preempted or failed to start | cluster events |
+| Slower SQL statement | a statement got slower than its own history | query history |
+| New SQL statement | a statement that earlier runs did not have | query history |
+| Slower step | a step timed with `track()` got slower | steps table |
+| Data skew | one task far slower than the typical task in a stage | event logs |
+| Spill | much more data spilled to disk than usual | event logs or query history |
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how causes are scored and how to add one.
 
 ## Configuration
 
-`joblens.configure(...)` and `JOBLENS_*` environment variables. Explicit arguments win, then
-`configure()`, then environment variables. Thresholds you can set: `z_threshold` (default 3),
-`ratio_threshold` (1.5), `min_abs_change_s` (5), `min_pct_change` (10), `baseline` (10),
-`warn_if_slower_pct`.
+Set defaults once with `joblens.configure(...)` or `JOBLENS_*` environment variables. An argument
+to `diagnose` wins over `configure()`, which wins over environment variables.
 
-## How it decides
-
-1. The baseline is the previous successful runs of the same job (`baseline=10`).
-2. Each metric (durations, queue and setup time, compute settings, commit, ...) is compared with
-   the baseline median. A metric is flagged when its robust z-score is above 3 or it changed by
-   more than 1.5 times, and the change is also at least 5 seconds and 10 percent.
-3. Rules turn flagged metrics into ranked suspects, each with evidence and fixes.
-4. Fewer than 3 baseline runs still gives a report, with lower confidence and a note.
+| Setting | Default | Meaning |
+|---|---|---|
+| `baseline` | 10 | Earlier runs to compare with |
+| `z_threshold` | 3 | How unusual a change must be (robust z-score) |
+| `ratio_threshold` | 1.5 | Or how large (1.5 = 50 percent) |
+| `min_abs_change_s` | 5 | Ignore changes smaller than this many seconds |
+| `min_pct_change` | 10 | Ignore changes smaller than this percent |
+| `warn_if_slower_pct` | none | Call a run slower above this percent regardless |
+| `history_table` | `joblens_runs` | Table for `save()` |
+| `steps_table` | `joblens_steps` | Table for `track()` |
+| `rates_file`, `billing_view`, `llm_endpoint`, `slack_webhook`, `store_sql_text` | none | See above |
 
 ## Develop
 
@@ -359,10 +393,10 @@ python3.13 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 pytest --cov                       # fails under 90 percent coverage
 ruff check . && mypy joblens
-python -m build --wheel            # then install dist/*.whl in a fresh venv and run `joblens --version`
+python scripts/render_samples.py --png   # rebuild docs/samples and docs/images (needs playwright)
+python -m build --wheel
 ```
 
-CI runs the tests on Python 3.10 to 3.13, on the oldest supported SDK, and installs the built
+CI runs the tests on Python 3.10 to 3.13 and on the oldest supported SDK, and installs the built
 wheel into a clean environment. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before adding a
-rule or a data source, and [docs/VERIFY.md](docs/VERIFY.md) for what has not been confirmed
-against a real workspace.
+cause or a data source, and [docs/RECORDING.md](docs/RECORDING.md) for the demo video script.

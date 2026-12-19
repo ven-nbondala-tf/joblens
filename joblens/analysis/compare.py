@@ -58,7 +58,7 @@ def extract(run: RunSnapshot, keys: set[str] | None = None) -> dict[str, Val]:
             if k.endswith("bytes")
             else "rows"
             if k.endswith("rows")
-            else ("files" if k.endswith("files") else "")
+            else ("files" if k.endswith("files") else ("s" if k.endswith("_s") else ""))
         )
         out[k] = Val(num, "input" if k.startswith("input.") else "job", "numeric", unit)
     for k, s in run.attrs.items():

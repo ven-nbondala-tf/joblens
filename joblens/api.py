@@ -6,7 +6,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from . import narrate, narrate_llm
+from . import fmt, narrate, narrate_llm
 from .analysis import baseline as baseline_mod
 from .analysis import compare as compare_mod
 from .analysis import statements as statements_mod
@@ -56,16 +56,11 @@ def _compute_type(run: RunSnapshot, keys: set[str] | None) -> str:
 def _cost(target: RunSnapshot, baselines: list[RunSnapshot]) -> CostInfo:
     import statistics
 
-    for key, kind, unit, label in (
-        ("cost.billed_usd", "exact", "USD", "Billed cost at list price"),
-        ("cost.estimated_usd", "estimated", "USD", "Estimated cost"),
-        ("cost.node_hours", "relative", "node-hours", "Compute used (node-hours, not dollars)"),
-        (
-            "queries.compute_s",
-            "relative",
-            "compute-seconds",
-            "SQL compute used (task seconds, not dollars)",
-        ),
+    for key, kind, unit in (
+        ("cost.billed_usd", "exact", "USD"),
+        ("cost.estimated_usd", "estimated", "USD"),
+        ("cost.node_hours", "relative", "node-hours"),
+        ("queries.compute_s", "relative", "compute-seconds"),
     ):
         if key not in target.extras:
             continue
@@ -73,14 +68,23 @@ def _cost(target: RunSnapshot, baselines: list[RunSnapshot]) -> CostInfo:
         value = target.extras[key]
         med = statistics.median(base) if base else None
         pct = ((value - med) / med * 100.0) if med else None
-        shown = f"${value:,.2f}" if unit == "USD" else f"{value:,.2f} {unit.replace('-', ' ')}"
-        text = f"{label}: {shown}"
-        if pct is not None:
-            text += f" ({pct:+.0f}% vs the usual)"
-        if kind == "estimated":
-            text += ". An estimate from your rates file, not a bill."
+        vs = f" ({fmt.pct(pct)} vs the usual)" if pct is not None else ""
         if kind == "exact":
-            text += ". DBUs at list price, before discounts and without cloud infrastructure."
+            text = (
+                f"Billed cost: ${value:,.2f} at list price{vs}. Excludes discounts and cloud "
+                "infrastructure."
+            )
+        elif kind == "estimated":
+            text = (
+                f"Estimated cost: ${value:,.2f}{vs}, an estimate from your rates file, not a bill."
+            )
+        elif unit == "node-hours":
+            text = (
+                f"{fmt.number(value)} node-hours{vs}. This is compute used, not dollars. "
+                "Pass a rates file for a dollar estimate."
+            )
+        else:
+            text = f"{fmt.seconds(value)} of SQL compute{vs}. This is compute used, not dollars."
         return CostInfo(
             kind=kind, label=text, value=value, baseline_value=med, pct_change=pct, unit=unit
         )

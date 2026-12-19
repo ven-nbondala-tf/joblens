@@ -40,4 +40,136 @@ def metric_value(value: float | str | None, unit: str) -> str:
         return seconds(value)
     if unit == "bytes":
         return size(value)
-    return f"{value:,.0f}"
+    return number(value)
+
+
+def number(value: float | None, unit: str = "") -> str:
+    """A count or a small quantity, with one decimal below 10 so 6.6 does not print as 7."""
+    if value is None:
+        return "n/a"
+    v = float(value)
+    text = f"{v:,.1f}" if 0 < abs(v) < 10 and v != int(v) else f"{v:,.0f}"
+    return f"{text} {unit}".strip()
+
+
+def short_sha(value: object) -> str:
+    s = str(value or "")
+    return s[:7] if len(s) >= 12 and all(c in "0123456789abcdef" for c in s.lower()) else s
+
+
+def times(target: float | None, base: float | None) -> str:
+    """'2.1x' for a slowdown, '' when it is not meaningful."""
+    if not target or not base or base <= 0:
+        return ""
+    r = target / base
+    return f"{r:.1f}\u00d7" if r >= 1.15 or r <= 0.87 else ""
+
+
+def signed_seconds(delta: float | None) -> str:
+    if delta is None:
+        return "n/a"
+    sign = "+" if delta >= 0 else "\u2212"
+    return f"{sign}{seconds(abs(delta))}"
+
+
+def confidence_word(c: float) -> str:
+    if c >= 0.75:
+        return "High"
+    if c >= 0.5:
+        return "Medium"
+    return "Low"
+
+
+def share_phrase(share: float | None) -> str:
+    """How much of the slowdown a cause accounts for, in words."""
+    if share is None:
+        return ""
+    if share >= 0.9:
+        return "nearly all of the slowdown"
+    if share >= 0.6:
+        return "most of the slowdown"
+    if share >= 0.35:
+        return "about half of the slowdown"
+    return "part of the slowdown"
+
+
+_JOB_METRICS = {
+    "wall_s": "Run duration",
+    "tasks_total_s": "Task time, all tasks",
+    "exec_total_s": "Execution time",
+    "queue_total_s": "Time in queue",
+    "setup_total_s": "Cluster start-up time",
+    "git.commit": "Git commit",
+    "performance_target": "Serverless performance mode",
+    "input.bytes": "Input size",
+    "input.rows": "Input rows",
+    "input.rows_written": "Rows written to inputs",
+    "input.files": "Input files",
+    "cost.node_hours": "Compute (node-hours)",
+    "cost.estimated_usd": "Estimated cost (USD)",
+    "cost.billed_usd": "Billed cost (USD, list price)",
+    "cost.billed_dbus": "Billed DBUs",
+    "queries.count": "SQL statements",
+    "queries.total_s": "SQL time",
+    "queries.compute_s": "SQL compute time",
+    "queries.spill_bytes": "SQL spill to disk",
+    "spark.skew_ratio": "Slowest task vs typical task",
+    "spark.straggler_s": "Slowest task",
+    "spark.disk_spill_bytes": "Spark spill to disk",
+    "spark.memory_spill_bytes": "Spark spill (memory)",
+    "cluster.nodes_lost": "Nodes lost",
+    "cluster.spot_preemptions": "Spot preemptions",
+    "cluster.failed_scaleups": "Failed scale-ups",
+    "cluster.driver_restarts": "Driver restarts",
+    "cluster.init_script_s": "Init script time",
+}
+
+_TASK_SETTINGS = {
+    "duration_s": "duration",
+    "queue_s": "time in queue",
+    "setup_s": "start-up time",
+    "compute_kind": "compute type",
+    "node_type": "worker node type",
+    "driver_node_type": "driver node type",
+    "workers": "workers",
+    "workers_observed": "observed workers",
+    "photon": "Photon",
+    "availability": "spot or on-demand",
+    "spark_version": "runtime version",
+    "environment_version": "environment version",
+    "performance_target": "performance mode",
+    "existing_cluster_id": "cluster",
+    "warehouse_id": "SQL warehouse",
+}
+
+
+def metric_label(name: str) -> str:
+    """'task.load.duration_s' -> 'load: duration'. Unknown names are returned unchanged."""
+    if name in _JOB_METRICS:
+        return _JOB_METRICS[name]
+    if name.startswith("task."):
+        key, _, setting = name[len("task.") :].rpartition(".")
+        return f"{key}: {_TASK_SETTINGS.get(setting, setting.replace('_', ' '))}"
+    if name.startswith("input.table."):
+        table, _, what = name[len("input.table.") :].rpartition(".")
+        label = _JOB_METRICS.get(f"input.{what}", what).lower()
+        return f"{table}: {label}"
+    return name
+
+
+_ORDER = ("wall_s", "tasks_total_s", "exec_total_s", "queue_total_s", "setup_total_s")
+
+
+def metric_order(name: str) -> tuple[int, str]:
+    """Sort key for showing metrics: run timings, then tasks, then inputs, settings and cost."""
+    if name in _ORDER:
+        return (_ORDER.index(name), "")
+    if name.startswith("task.") and name.endswith(".duration_s"):
+        return (10, name)
+    if name.startswith("input."):
+        return (20, name)
+    if name.startswith("task."):
+        return (30, name)
+    if name.startswith("cost."):
+        return (50, name)
+    return (40, name)

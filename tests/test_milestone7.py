@@ -57,7 +57,7 @@ def test_billed_cost_is_exact_and_compared_with_history():
         billing_view="system.billing.usage",
     )
     assert r.cost.kind == "exact" and r.cost.unit == "USD" and r.cost.value == 20.0
-    assert "list price" in r.cost.label and "before discounts" in r.cost.label
+    assert "list price" in r.cost.label and "Excludes discounts" in r.cost.label
     assert 80 < r.cost.pct_change < 120
 
 
