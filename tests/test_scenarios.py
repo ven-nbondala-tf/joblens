@@ -97,7 +97,7 @@ def test_mixed_causes_are_ranked_and_commit_is_downweighted():
 def test_no_cause_found_still_gives_useful_output():
     r = run(target_run(2400))
     assert r.status == "regressed" and r.suspects == []
-    assert "No single cause found" in r.summary and "track()" in r.summary
+    assert "could not tie it to a single cause" in r.summary and "track()" in r.summary
 
 
 def test_normal_run():

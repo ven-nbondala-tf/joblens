@@ -33,6 +33,23 @@ def _is_reduction(setting: str, before: str, after: str) -> bool:
     return False
 
 
+def _group(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Merge the same change made on several tasks; put capacity reductions first."""
+    merged: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for r in rows:
+        k = (r["setting"], r["before"], r["after"])
+        if k in merged:
+            merged[k]["tasks"].append(r["task"])
+        else:
+            merged[k] = {**r, "tasks": [r["task"]]}
+    out = list(merged.values())
+    for r in out:
+        n = len(r["tasks"])
+        r["task"] = r["tasks"][0] if n == 1 else f"{n} tasks"
+    out.sort(key=lambda r: (not r["reduces_capacity"], -len(r["tasks"])))
+    return out
+
+
 def cluster_config_change(ctx: Ctx) -> list[Suspect]:
     if not ctx.slower:
         return []
@@ -58,12 +75,13 @@ def cluster_config_change(ctx: Ctx) -> list[Suspect]:
             }
         )
     conf = 0.85 if reduced else 0.7
+    rows = _group(rows)
     first = rows[0]
     return [
         Suspect(
             rule="cluster_config_change",
-            title=f"Compute changed: {first['setting']} went from {first['before']} "
-            f"to {first['after']}",
+            title=f"{first['setting'][:1].upper()}{first['setting'][1:]} changed from "
+            f"{first['before']} to {first['after']}",
             confidence=ctx.confidence(conf),
             explained_share=ctx.share_of_delta(tasks),
             evidence={"changes": rows},

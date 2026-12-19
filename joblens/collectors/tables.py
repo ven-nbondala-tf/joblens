@@ -78,17 +78,23 @@ def discover_inputs(s: Session, snap: RunSnapshot) -> tuple[list[InputTable], li
     if found:
         return list(found.values())[:MAX_TABLES], limits
     parsed_any = False
+    unreadable: list[str] = []
     for t in snap.tasks:
         path = t.source_path
         if not path or not path.startswith("/") or t.task_type not in ("notebook", "spark_python"):
             continue
         text = _export_source(s, path)
         if text is None:
-            limits.append(f"Could not read the source of {path} to find input tables.")
+            unreadable.append(path)
             continue
         parsed_any = True
         for n in parse_source(text):
             found.setdefault(n.lower(), InputTable(n, "low"))
+    if unreadable:
+        more = f" and {len(unreadable) - 1} more" if len(unreadable) > 1 else ""
+        limits.append(
+            f"Could not read the source of {unreadable[0]}{more} to find input tables."
+        )
     if found:
         limits.append(
             "Input tables were guessed from the notebook source and may be incomplete. "

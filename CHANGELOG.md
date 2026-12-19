@@ -1,7 +1,12 @@
 # Changelog
 
-## 0.1.0 (in progress)
+## 0.1.0 (unreleased)
 
+- Report redesign: plain-language summary, "most likely cause" with confidence in words, readable
+  metric names, repeated task settings grouped into one row, cost shown in plain units, and
+  limitations collapsed under "What joblens could not check". Text and Markdown follow the same
+  layout. `Report.to_text()` added. `scripts/render_samples.py` renders the README images.
+- README rewritten for first-time users; recording guide and walkthrough notebook added.
 - Milestone 1: package skeleton, Jobs API collector, robust comparison against a baseline,
   four rules (`code_change`, `data_growth`, `cluster_config_change`, `queue_or_compute_wait`),
   template summary, text output, tests.

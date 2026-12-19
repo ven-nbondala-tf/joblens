@@ -1,7 +1,8 @@
 """Self-contained HTML card: inline CSS, no scripts, no external resources.
 
-Colours that depend on the theme use currentColor and translucent greys, so the card reads in
-light and dark notebook themes. Every dynamic string is escaped.
+The layout follows what people look for first: is this run slower, by how much, why, and what
+to do. Colours that depend on the theme use currentColor and translucent greys, so the card
+reads in light and dark notebook themes. Every dynamic string is escaped.
 """
 
 from __future__ import annotations
@@ -11,34 +12,45 @@ from typing import Any
 
 from .. import fmt
 from ..models import MetricDiff, Report, Suspect
+from .explain import confidence_line, evidence_rows, metric_rows, note
 
-BADGE = {
-    "regressed": ("REGRESSED", "#c62828"),
-    "normal": ("NORMAL", "#2e7d32"),
-    "improved": ("IMPROVED", "#1565c0"),
-    "insufficient_history": ("NO HISTORY", "#616161"),
+STATUS = {
+    "regressed": ("Slower than usual", "#cf222e"),
+    "normal": ("Normal", "#1a7f37"),
+    "improved": ("Faster than usual", "#0969da"),
+    "insufficient_history": ("Not enough history", "#8c959f"),
 }
 
 CSS = """
-.jl{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14px;
-line-height:1.5;max-width:880px;border:1px solid rgba(128,128,128,.35);border-radius:8px;
-padding:16px 18px;color:inherit}
-.jl h3{margin:0 0 4px;font-size:18px}.jl h4{margin:18px 0 6px;font-size:14px;opacity:.8;
-text-transform:uppercase;letter-spacing:.04em}
-.jl .badge{display:inline-block;color:#fff;font-weight:600;font-size:12px;padding:2px 9px;
-border-radius:10px;margin-right:8px;vertical-align:middle}
-.jl .head{font-size:17px;font-weight:600}.jl .meta{opacity:.7;font-size:12px;margin-top:2px}
-.jl .box{border:1px solid rgba(128,128,128,.3);border-radius:6px;padding:8px 12px;margin:8px 0;
-background:rgba(128,128,128,.07)}
-.jl .bar{height:6px;border-radius:3px;background:rgba(128,128,128,.25);margin:4px 0 6px;
-width:140px;display:inline-block;vertical-align:middle}
-.jl .fill{height:6px;border-radius:3px;background:#1565c0}
-.jl table{border-collapse:collapse;width:100%;margin:4px 0}
-.jl th,.jl td{text-align:left;padding:3px 8px;border-bottom:1px solid rgba(128,128,128,.25);
-font-size:13px}.jl td.n,.jl th.n{text-align:right;font-variant-numeric:tabular-nums}
-.jl ul{margin:4px 0 4px 18px;padding:0}.jl code{font-size:12px;background:rgba(128,128,128,.18);
-padding:1px 4px;border-radius:3px}.jl a{color:#1e88e5}
-.jl summary{cursor:pointer;opacity:.8;margin-top:6px}
+.jl{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+font-size:14px;line-height:1.5;max-width:860px;color:inherit;
+border:1px solid rgba(128,128,128,.3);border-radius:6px;padding:16px 20px}
+.jl .t{font-size:18px;font-weight:600;margin:0}
+.jl .ids{font-size:12px;opacity:.65;margin-top:2px}
+.jl .v{margin:12px 0 4px;font-size:15px}
+.jl .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.jl .stats{display:flex;flex-wrap:wrap;margin:12px 0 4px;border:1px solid rgba(128,128,128,.25);
+border-radius:6px}
+.jl .stat{flex:1 1 140px;padding:8px 12px;border-left:1px solid rgba(128,128,128,.25)}
+.jl .stat:first-child{border-left:0}
+.jl .sl{font-size:12px;opacity:.65}.jl .sv{font-size:16px;font-weight:600;
+font-variant-numeric:tabular-nums}
+.jl h4{font-size:14px;font-weight:600;margin:20px 0 6px}
+.jl .ct{font-weight:600}.jl .cm{font-size:12px;opacity:.7;margin:1px 0 6px}
+.jl .nt{font-size:13px;opacity:.8;margin:4px 0}
+.jl .sub{font-size:13px;font-weight:600;margin:8px 0 2px}
+.jl table{border-collapse:collapse;width:100%;margin:2px 0}
+.jl th,.jl td{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid rgba(128,128,128,.2);
+font-size:13px;vertical-align:top}
+.jl th{font-weight:600;opacity:.75}
+.jl td.n,.jl th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.jl table.kv td:first-child{opacity:.7;width:34%}
+.jl ol,.jl ul{margin:2px 0 4px 20px;padding:0}.jl li{margin:1px 0}
+.jl code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.jl a{color:#0969da}
+.jl details{margin:6px 0}.jl summary{cursor:pointer}
+.jl .other{border-top:1px solid rgba(128,128,128,.2);padding:6px 0}
+.jl .foot{font-size:12px;opacity:.6;margin-top:16px}
 """
 
 
@@ -52,104 +64,116 @@ def _link(url: Any, text: str) -> str:
     return f'<a href="{escape(u, quote=True)}">{escape(text)}</a>' if u else escape(text)
 
 
-def _fmt_value(v: Any) -> str:
-    if isinstance(v, dict):
-        return ", ".join(f"{escape(str(k))}: {_fmt_value(x)}" for k, x in v.items())
-    if isinstance(v, list):
-        return ", ".join(_fmt_value(x) for x in v)
-    if isinstance(v, float):
-        return f"{v:,.1f}"
-    return escape(str(v))
-
-
-def _evidence(ev: dict[str, Any]) -> str:
+def _evidence(s: Suspect) -> str:
     rows = []
-    for k, v in ev.items():
-        if v in (None, "", [], {}):
-            continue
-        if k == "diff_url" and _safe_url(v):
-            rows.append(f"<li>{escape(k)}: {_link(v, 'compare the two commits')}</li>")
-        elif isinstance(v, dict) and {"before", "after"} <= set(v):
-            unit = "bytes" if k.endswith("bytes") else ""
-            rows.append(
-                f"<li>{escape(k)}: {escape(fmt.metric_value(v['before'], unit))} &rarr; "
-                f"{escape(fmt.metric_value(v['after'], unit))} "
-                f"({escape(fmt.pct(v.get('pct_change')))})</li>"
-            )
-        elif k == "regressed_tasks" and isinstance(v, dict):
-            tasks = ", ".join(f"<code>{escape(t)}</code> +{d:,.0f} s" for t, d in v.items())
-            rows.append(f"<li>slower tasks: {tasks}</li>")
-        elif k == "changes" and isinstance(v, list):
-            for c in v:
-                rows.append(
-                    f"<li>task <code>{escape(str(c.get('task')))}</code>: "
-                    f"{escape(str(c.get('setting')))} {escape(str(c.get('before')))} &rarr; "
-                    f"{escape(str(c.get('after')))}</li>"
-                )
-        else:
-            rows.append(f"<li>{escape(str(k))}: {_fmt_value(v)}</li>")
-    return f"<ul>{''.join(rows)}</ul>" if rows else ""
+    for r in evidence_rows(s):
+        value = f"<code>{escape(r.value)}</code>" if r.code else escape(r.value)
+        if r.url and _safe_url(r.url):
+            value += f" &middot; {_link(r.url, 'view diff')}"
+        rows.append(f"<tr><td>{escape(r.label)}</td><td>{value}</td></tr>")
+    return f'<table class="kv">{"".join(rows)}</table>' if rows else ""
 
 
-def _suspect(i: int, s: Suspect) -> str:
-    pct = int(round(s.confidence * 100))
-    share = "" if s.explained_share is None else f" &middot; explains {s.explained_share:.0%}"
-    fixes = "".join(f"<li>{escape(f)}</li>" for f in s.fixes)
+def _fixes(s: Suspect) -> str:
+    if not s.fixes:
+        return ""
+    items = "".join(f"<li>{escape(f)}</li>" for f in s.fixes)
+    return f'<div class="sub">Next steps</div><ol>{items}</ol>'
+
+
+def _main_cause(s: Suspect) -> str:
+    n = note(s)
     return (
-        f'<div class="box"><b>{i}. {escape(s.title)}</b><br>'
-        f'<span class="bar"><span class="fill" style="display:block;width:{pct}%"></span></span>'
-        f" confidence {pct}%{share}"
-        f"{_evidence(s.evidence)}<b>What to try</b><ul>{fixes}</ul></div>"
+        f'<div class="ct">{escape(s.title)}</div>'
+        f'<div class="cm">{escape(confidence_line(s))}</div>'
+        f"{_evidence(s)}" + (f'<div class="nt">{escape(n)}</div>' if n else "") + _fixes(s)
+    )
+
+
+def _other_cause(s: Suspect) -> str:
+    return (
+        f'<div class="other"><details><summary><span class="ct">{escape(s.title)}</span> '
+        f'<span class="cm">&middot; {escape(confidence_line(s))}</span></summary>'
+        f"{_evidence(s)}{_fixes(s)}</details></div>"
     )
 
 
 def _metric_rows(ms: list[MetricDiff]) -> str:
-    out = []
-    for m in ms:
-        if m.kind == "numeric":
-            out.append(
-                f"<tr><td><code>{escape(m.name)}</code></td>"
-                f'<td class="n">{escape(fmt.metric_value(m.baseline, m.unit))}</td>'
-                f'<td class="n">{escape(fmt.metric_value(m.target, m.unit))}</td>'
-                f'<td class="n">{escape(fmt.pct(m.pct_change))}</td></tr>'
-            )
-        else:
-            out.append(
-                f"<tr><td><code>{escape(m.name)}</code></td>"
-                f'<td class="n">{escape(str(m.baseline))}</td>'
-                f'<td class="n">{escape(str(m.target))}</td><td class="n">changed</td></tr>'
-            )
+    out = [
+        f'<tr><td>{escape(row.label)}</td><td class="n">{escape(row.usual)}</td>'
+        f'<td class="n">{escape(row.now)}</td><td class="n">{escape(row.change)}</td></tr>'
+        for row in metric_rows(ms)
+    ]
     head = (
-        '<tr><th>Metric</th><th class="n">Baseline</th><th class="n">This run</th>'
+        '<tr><th>Metric</th><th class="n">Usual</th><th class="n">This run</th>'
         '<th class="n">Change</th></tr>'
     )
     return f"<table>{head}{''.join(out)}</table>"
 
 
-def render_html(r: Report, show_all_metrics: bool = False) -> str:
-    label, colour = BADGE.get(r.status, (r.status.upper(), "#616161"))
-    parts = [f"<style>{CSS}</style>", '<div class="jl">']
-    title = f"Job {r.job_id}" + (f" &middot; {escape(r.job_name)}" if r.job_name else "")
-    parts.append(f"<h3>{title}</h3>")
-    parts.append(
-        f'<div><span class="badge" style="background:{colour}">{label}</span>'
-        f'<span class="head">{escape(r.headline)}</span></div>'
+def _stats(r: Report) -> str:
+    if r.duration_s is None or r.baseline_median_duration_s is None:
+        return ""
+    delta = r.duration_s - r.baseline_median_duration_s
+    x = fmt.times(r.duration_s, r.baseline_median_duration_s)
+    cells = [
+        ("This run", fmt.seconds(r.duration_s)),
+        (
+            f"Usual (median of {len(r.baseline_run_ids)} runs)",
+            fmt.seconds(r.baseline_median_duration_s),
+        ),
+        ("Difference", fmt.signed_seconds(delta) + (f" ({x})" if x else "")),
+    ]
+    if r.cost.value is not None and r.cost.pct_change is not None:
+        cells.append((_cost_label(r), fmt.pct(r.cost.pct_change)))
+    body = "".join(
+        f'<div class="stat"><div class="sl">{escape(a)}</div>'
+        f'<div class="sv">{escape(b)}</div></div>'
+        for a, b in cells
     )
-    meta = f"run {r.run_id} &middot; {escape(r.mode)} &middot; {escape(r.compute_type)} compute"
+    return f'<div class="stats">{body}</div>'
+
+
+def _cost_label(r: Report) -> str:
+    return {
+        "exact": "Billed cost",
+        "estimated": "Estimated cost",
+        "relative": "Compute used",
+    }.get(r.cost.kind, "Cost")
+
+
+def render_html(r: Report, show_all_metrics: bool = False) -> str:
+    label, colour = STATUS.get(r.status, (r.status.replace("_", " ").capitalize(), "#8c959f"))
+    parts = [f"<style>{CSS}</style>", '<div class="jl">']
+    parts.append(f'<div class="t">{escape(r.job_name or f"Job {r.job_id}")}</div>')
+    ids = f"Job {r.job_id} &middot; Run {r.run_id}"
+    if r.compute_type not in ("", "unknown"):
+        ids += f" &middot; {escape(r.compute_type)} compute"
+    if r.mode == "in_job":
+        ids += " &middot; checked from inside the run"
     if r.run_page_url:
-        meta += f" &middot; {_link(r.run_page_url, 'open the run')}"
-    parts.append(f'<div class="meta">{meta}</div>')
+        ids += f" &middot; {_link(r.run_page_url, 'Open run')}"
+    parts.append(f'<div class="ids">{ids}</div>')
+    parts.append(
+        f'<div class="v"><span class="dot" style="background:{colour}"></span>'
+        f"<b>{escape(label)}</b> &mdash; {escape(r.headline)}</div>"
+    )
+    parts.append(_stats(r))
     parts.append(f"<p>{escape(r.summary)}</p>")
+
     if r.suspects:
-        parts.append("<h4>Likely causes</h4>")
-        parts += [_suspect(i, s) for i, s in enumerate(r.suspects, 1)]
+        parts.append("<h4>Most likely cause</h4>" + _main_cause(r.suspects[0]))
+        if len(r.suspects) > 1:
+            parts.append("<h4>Other possible causes</h4>")
+            parts += [_other_cause(s) for s in r.suspects[1:]]
+
     flagged = [m for m in r.metrics if m.flagged]
     if flagged:
         parts.append("<h4>What changed</h4>" + _metric_rows(flagged[:25]))
     if r.metrics and (show_all_metrics or len(r.metrics) > len(flagged)):
         parts.append(
             f"<details{' open' if show_all_metrics else ''}><summary>All {len(r.metrics)} "
-            f"metrics compared</summary>{_metric_rows(r.metrics)}</details>"
+            f"compared metrics</summary>{_metric_rows(r.metrics)}</details>"
         )
     if r.statements:
         rows = "".join(
@@ -159,8 +183,8 @@ def render_html(r: Report, show_all_metrics: bool = False) -> str:
             for s in r.statements[:15]
         )
         parts.append(
-            "<h4>Statements</h4><table><tr><th>Status</th><th>Statement</th>"
-            f'<th class="n">Before</th><th class="n">Now</th></tr>{rows}</table>'
+            "<h4>SQL statements</h4><table><tr><th>Status</th><th>Statement</th>"
+            f'<th class="n">Usual</th><th class="n">This run</th></tr>{rows}</table>'
         )
     if r.steps:
         rows = "".join(
@@ -171,18 +195,24 @@ def render_html(r: Report, show_all_metrics: bool = False) -> str:
             for s in r.steps[:15]
         )
         parts.append(
-            '<h4>Steps</h4><table><tr><th>Step</th><th class="n">Before</th>'
-            f'<th class="n">Now</th><th class="n">Change</th></tr>{rows}</table>'
+            '<h4>Tracked steps</h4><table><tr><th>Step</th><th class="n">Usual</th>'
+            f'<th class="n">This run</th><th class="n">Change</th></tr>{rows}</table>'
         )
     parts.append(f"<h4>Cost</h4><div>{escape(r.cost.label)}</div>")
     if r.limitations:
         items = "".join(f"<li>{escape(x)}</li>" for x in r.limitations)
-        parts.append(f"<h4>Limitations</h4><ul>{items}</ul>")
-    parts.append(
-        f'<div class="meta">joblens {escape(r.joblens_version)} &middot; baseline of '
-        f"{len(r.baseline_run_ids)} run(s) &middot; {r.generated_at:%Y-%m-%d %H:%M} UTC"
-        + (" &middot; summary by a language model, numbers checked" if r.narration == "llm" else "")
-        + "</div>"
+        is_open = " open" if r.status == "insufficient_history" else ""
+        parts.append(
+            f"<details{is_open}><summary>What joblens could not check "
+            f"({len(r.limitations)})</summary><ul>{items}</ul></details>"
+        )
+    foot = (
+        f"Compared with {len(r.baseline_run_ids)} earlier successful run"
+        f"{'' if len(r.baseline_run_ids) == 1 else 's'} &middot; joblens "
+        f"{escape(r.joblens_version)} &middot; {r.generated_at:%d %b %Y, %H:%M} UTC"
     )
+    if r.narration == "llm":
+        foot += " &middot; summary written by a language model, numbers checked"
+    parts.append(f'<div class="foot">{foot}</div>')
     parts.append("</div>")
     return "".join(parts)

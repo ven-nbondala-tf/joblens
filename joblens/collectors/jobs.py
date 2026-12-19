@@ -276,7 +276,13 @@ def get_job(w: Any, job_id: int) -> tuple[Any | None, Limitations]:
 
 def get_run(w: Any, run_id: int, job: Any | None = None) -> tuple[RunSnapshot | None, Limitations]:
     try:
-        run = w.jobs.get_run(run_id=run_id)
+        # Resolved values carry the task parameters after {{...}} references are filled in.
+        run = w.jobs.get_run(run_id=run_id, include_resolved_values=True)
+    except TypeError:
+        try:
+            run = w.jobs.get_run(run_id=run_id)  # an SDK without include_resolved_values
+        except Exception as e:  # noqa: BLE001
+            return None, [f"Could not read run {run_id}: {_short(e)}"]
     except Exception as e:  # noqa: BLE001
         return None, [f"Could not read run {run_id}: {_short(e)}"]
     name = str(_get(job, "settings", "name") or "")
