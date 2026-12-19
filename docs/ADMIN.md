@@ -17,7 +17,7 @@ changes a job, a cluster, a table you read, or a permission.
 | Table statistics | SELECT on each input table, and a Spark session | Tables skipped |
 | Notebook source (to guess input tables) | Read on the notebook | Pass `inputs=[...]` instead |
 | Cluster events | Can Attach To or Can Manage on the cluster | Events skipped |
-| Query history | Can View on the SQL warehouse, or your own queries on serverless | Statements skipped |
+| SQL statements | SELECT on `system.query.history`, and Spark or a SQL warehouse you can use | Falls back to the query history API (Can View on the warehouse), which lists warehouse statements only |
 | Tracked steps | SELECT on the steps table | Steps skipped |
 | Billing | SELECT on `system.billing.usage` (or your view) and `system.billing.list_prices` | Cost is an estimate |
 | Spark event logs | Read on the cluster log destination (a Volume or DBFS path) | Skew and spill skipped |
@@ -44,6 +44,10 @@ for example for `sweep` in a scheduled job.
    in the README. Leave it unset to send nothing.
 
 ## Cost of running it
+
+- Reading system tables from outside a job uses a SQL warehouse (`warehouse_id`). A stopped warehouse starts, and
+  a serverless one bills for the seconds it runs. joblens sends two queries per diagnosis (statements and, if
+  `billing_view` is set, billing), each covering the run and its baseline, with a 30 second wait.
 
 - `diagnose` makes one run read, one job read, and up to 10 more run reads for the baseline.
 - `sweep` multiplies that by the number of jobs. The defaults (50 jobs, 4 parallel) are meant to

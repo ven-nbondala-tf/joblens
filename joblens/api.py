@@ -199,6 +199,12 @@ def _diagnose(
 
     session = Session(w=w, cfg=cfg, job=job, inputs=inputs, spark=spark)
     for snap in [target, *baselines]:
+        if collectors and snap is target:
+            try:
+                queries_collector.prefetch(session, [target, *baselines])
+                billing_collector.prefetch(session, [target, *baselines])
+            except Exception:  # noqa: BLE001 - enrich_queries reports its own failures
+                pass
         if collectors:
             steps: list[tuple[str, Callable[[RunSnapshot], list[str]]]] = [
                 ("table statistics", lambda r: tables_collector.enrich_tables(session, r)),
@@ -269,7 +275,16 @@ def _diagnose(
         compute_type=_compute_type(target, keys),
         status=status,
         headline=narrate.headline(status, pct, target_s, base_s),
-        summary=narrate.summarize(status, pct, target_s, base_s, suspects, flagged, low_history),
+        summary=narrate.summarize(
+            status,
+            pct,
+            target_s,
+            base_s,
+            suspects,
+            flagged,
+            low_history,
+            _compute_type(target, keys),
+        ),
         suspects=suspects,
         metrics=metrics,
         statements=stmt_diffs,

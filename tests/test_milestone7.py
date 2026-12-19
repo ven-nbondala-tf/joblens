@@ -38,9 +38,18 @@ class BSpark:
             raise PermissionError("no access to system tables")
         if "list_prices" not in q:
             return NS(collect=lambda: [])
-        rid = int(q.split("job_run_id = '")[1].split("'")[0])
-        dbus, usd, priced, n = self.rows.get(rid, (None, None, 0, 0))
-        return NS(collect=lambda: [{"dbus": dbus, "usd": usd, "priced": priced, "n": n}])
+        ids = [
+            int(x.strip().strip("'"))
+            for x in q.split("job_run_id IN (")[1].split(")")[0].split(",")
+        ]
+        out = []
+        for rid in ids:
+            dbus, usd, priced, n = self.rows.get(rid, (None, None, 0, 0))
+            if n:  # a run with no usage has no row, like GROUP BY
+                out.append(
+                    {"job_run_id": str(rid), "dbus": dbus, "usd": usd, "priced": priced, "n": n}
+                )
+        return NS(collect=lambda: out)
 
 
 def billed(target_usd=20.0, base_usd=10.0):
@@ -64,6 +73,7 @@ def test_billed_cost_is_exact_and_compared_with_history():
 def test_billing_query_is_scoped_to_the_run_and_the_view():
     sp = BSpark(billed())
     diagnose(run_id=TARGET, client=FakeW(runs()), spark=sp, billing_view="main.fin.usage_v")
+    assert len([x for x in sp.queries if "list_prices" in x]) == 1  # one query for all runs
     q = next(x for x in sp.queries if "list_prices" in x and "'100'" in x)
     assert "`main`.`fin`.`usage_v`" in q and "`system`.`billing`.`list_prices`" in q
 

@@ -12,6 +12,8 @@ class Config:
     history_table: str = "joblens_runs"
     steps_table: str = "joblens_steps"
     billing_view: str | None = None
+    query_history_view: str = "system.query.history"
+    warehouse_id: str | None = None  # a SQL warehouse to read system tables from outside a job
     llm_endpoint: str | None = None
     rates_file: str | None = None
     z_threshold: float = 3.0
@@ -30,6 +32,8 @@ _ENV_TYPES: dict[str, type] = {
     "history_table": str,
     "steps_table": str,
     "billing_view": str,
+    "query_history_view": str,
+    "warehouse_id": str,
     "llm_endpoint": str,
     "rates_file": str,
     "z_threshold": float,

@@ -201,10 +201,20 @@ Pass `collectors=False` to skip all optional sources.
 ### SQL statements
 
 For tasks on serverless compute or a SQL warehouse, joblens lists the statements the run issued
-(through the query history API, matched to the run by job run id) and fingerprints them: case,
-whitespace, comments, literals and `IN (...)` or `VALUES` lists are ignored, so
-`WHERE d = '2026-01-01'` and `WHERE d = '2026-01-02'` are the same statement. Each statement is
-compared with the same statement in earlier runs. The report shows regressed and new statements.
+and fingerprints them: case, whitespace, comments, literals and `IN (...)` or `VALUES` lists are
+ignored, so `WHERE d = '2026-01-01'` and `WHERE d = '2026-01-02'` are the same statement. Each
+statement is compared with the same statement in earlier runs. The report shows regressed and new
+statements, and total compute-seconds and spill.
+
+Where the statements come from:
+
+1. **`system.query.history`** (preferred). Inside a notebook or job joblens reads it with Spark. From
+   a laptop or CI, pass a SQL warehouse: `warehouse_id="<id>"` or `--warehouse-id <id>`. This is the
+   only source that includes SQL run by serverless notebook tasks. The warehouse starts if it is
+   stopped, and one query covers the run and its whole baseline. Needs SELECT on the table.
+2. **The query history API** (fallback, no setup). It lists warehouse statements only. It returns
+   nothing for serverless notebook tasks, and the report says so.
+
 The statement text is not stored or shown unless you set `store_sql_text=True`. Even then it is
 the normalized text with literals removed.
 
@@ -288,7 +298,7 @@ joblens.configure(billing_view="system.billing.usage")  # or your own view with 
 The cost then comes from the billing table for this run: DBUs times the list price, shown as
 "Billed cost at list price". It does not include discounts or cloud infrastructure cost. Billing
 rows arrive hours after a run ends, so a recent run falls back to the estimate and the report says
-so. Needs SELECT on the billing view and `system.billing.list_prices`, and a Spark session.
+so. Needs SELECT on the billing view and `system.billing.list_prices`. It is read with Spark in a job, or through a SQL warehouse (`warehouse_id`, `--billing-view system.billing.usage`) elsewhere.
 
 ### Skew and spill
 
@@ -297,8 +307,8 @@ so. Needs SELECT on the billing view and `system.billing.list_prices`, and a Spa
   slowest task was than the typical task (`data_skew`) and how much was spilled to disk (`spill`).
   Reading stops at 200 MB of logs per cluster and the report says so. S3 and other destinations
   are not read.
-- **Query history.** For SQL on serverless or a warehouse, spill comes from the statement metrics
-  with no setup.
+- **Statements.** For SQL on serverless or a warehouse, spill comes from `system.query.history`
+  (see SQL statements above). No cluster log delivery is needed.
 
 ### Language model summary (optional, off by default)
 
@@ -325,7 +335,7 @@ joblens.configure(
 |---|---|---|
 | Jobs API | Can View on the job | The report says which call was denied. |
 | Table history | SELECT on the input tables, Spark session | Table skipped, limitation added. |
-| Query history | Can View on the warehouse, or your own queries on serverless | Statement checks skipped, limitation added. |
+| Statements | SELECT on `system.query.history`, with Spark or a `warehouse_id` | Falls back to the query history API (warehouse statements only), limitation added. |
 | Steps table | SELECT on the steps table, Spark session | Steps skipped. Silent if the table does not exist. |
 | Billing | SELECT on the billing view and `system.billing.list_prices`, Spark session | Estimate used, limitation added. |
 | Spark event logs | Read access to the cluster log destination | Skew and spill skipped. |

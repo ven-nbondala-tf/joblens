@@ -55,6 +55,7 @@ def summarize(
     suspects: list[Suspect],
     flagged: list[MetricDiff],
     low_history: bool,
+    compute_type: str = "unknown",
 ) -> str:
     if status == "insufficient_history":
         return (
@@ -70,8 +71,12 @@ def summarize(
         top = ", ".join(m.name for m in flagged[:4]) or "none"
         return (
             f"{when} ({fmt.pct(pct)}). No single cause found. The metrics that changed most "
-            f"are: {top}. Enable step tracking with track() or cluster log delivery to give "
-            "joblens more to work with."
+            f"are: {top}. Enable step tracking with track()"
+            + (
+                " to give joblens more to work with."
+                if compute_type == "serverless"
+                else " or cluster log delivery to give joblens more to work with."
+            )
         )
     first = suspects[0]
     parts = [

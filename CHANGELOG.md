@@ -25,3 +25,8 @@
   every optional source can be denied, packaging metadata, `databricks-sdk>=0.55` (verified, was
   a guess of 0.40), coverage gate at 90 percent, CI, docs/ARCHITECTURE.md, docs/ADMIN.md and an
   example rates file. Install instructions no longer claim a PyPI release.
+- Real workspace check: statements now come from `system.query.history` (Spark or a SQL
+  warehouse), because the REST API lists none for serverless notebook tasks. Statements and billing
+  are each read in one query for all runs. Billing works through a warehouse. New settings
+  `warehouse_id` and `query_history_view`, and CLI flags `--warehouse-id` and `--billing-view`.
+  The no-cause advice no longer mentions cluster logs for serverless jobs.

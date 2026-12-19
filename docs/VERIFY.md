@@ -1,7 +1,61 @@
 # Verify against a real workspace
 
-joblens was built against `databricks-sdk` 0.178.0 and tested on recorded JSON fixtures. The
-items below could not be confirmed without a live workspace. Each says how to check it.
+joblens was built against `databricks-sdk` 0.178.0 and tested on fixtures. One real workspace
+check has been done so far (2026-12-19, a personal AWS workspace on Databricks Free Edition, which
+has serverless compute only and 26 jobs with up to 23 runs each). This page records what that
+check confirmed, what it refuted, and what is still unchecked. The tables further down list every
+assumption by milestone, with how to check each. Where a row below contradicts a row further down,
+this section is newer.
+
+## Checked on a real workspace
+
+**Confirmed**
+
+- `diagnose`, `compare` and `sweep` run end to end from the CLI against the real Jobs API. A sweep
+  of 26 jobs took about 40 seconds with 3 workers and none failed.
+- Serverless tasks are detected, and `effective_performance_target` and the job environment
+  version (`environment_spec.environment_version`) are read correctly.
+- Task `run_id`, `start_time` and the setup, execution and cleanup durations are present and
+  consistent: a run's `run_duration` was within 1.5 s of their sum.
+- `system.query.history` is readable and holds the SQL of serverless jobs, with
+  `query_source.job_info.job_run_id` equal to the Jobs API run id (the parent run id). The column
+  names and types in `collectors/queries.py` match the real table.
+- The billing SQL is valid as written: the join to `system.billing.list_prices` and
+  `usage_metadata.job_run_id` return DBUs and a list-price cost for a real run (0.15 DBU, $0.0535,
+  which is $0.35 per DBU).
+- Reading system tables through a SQL warehouse with `statement_execution` works, with values
+  returned as strings.
+- Rankings, thresholds and wording behaved sensibly on real data: runs within normal range were
+  reported normal, a job whose latest run took 156 s against 7 s was reported regressed with
+  "No single cause found" and a low-confidence limitation, and a job with a single run was
+  reported as having no history.
+
+**Refuted, and fixed**
+
+- The query history REST API does **not** list SQL issued by serverless notebook tasks. For a
+  serverless job whose runs each issued 9 statements (confirmed in `system.query.history`), the
+  API returned none in the run's time window, and over 30 days none of the 47 job ids it showed
+  belonged to a job in the workspace. Statement checks therefore needed `system.query.history`.
+  Fixed: it is now the primary source, read with Spark in a job or a SQL warehouse (`warehouse_id`)
+  elsewhere, with the REST API as the fallback.
+- REST query history rows carry `job_task_run_id` but `job_run_id` is empty. The matcher already
+  accepted the task run id, so it worked, but the earlier assumption was wrong.
+- One warehouse round trip per run made a diagnosis take 50 seconds. It is now one query for the
+  target and all baseline runs (6 seconds).
+- The "no cause found" advice mentioned cluster log delivery for serverless jobs, where it does
+  not apply.
+
+**Still not checked** (this workspace could not test them)
+
+- Anything on classic compute: cluster events, event logs for `data_skew` and `spill`, spot
+  preemption, node-hours cost.
+- `git_source.git_snapshot.used_commit`: no job here uses Git, so the `code_change` rule has not
+  seen a real commit.
+- Queue time semantics: no run had a queue duration.
+- Table statistics (`DESCRIBE HISTORY`), `save()`, `track()` and `flush()`, the report notebook
+  and `{{job.run_id}}`: these need a Spark session in a job or notebook, and writing them would
+  create tables and runs.
+- The language model summary, the webhook, and the permission levels in the docs.
 
 ## Jobs API (milestone 1)
 

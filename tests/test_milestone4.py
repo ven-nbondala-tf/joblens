@@ -136,7 +136,7 @@ def test_denied_query_history_is_a_limitation():
 
 def test_no_linked_statements_is_a_limitation():
     r = diagnose(run_id=TARGET, client=W(serverless_runs(), []))
-    assert any("no statement in the history" in x or "returned nothing" in x for x in r.limitations)
+    assert any("does not list SQL from serverless notebook tasks" in x for x in r.limitations)
 
 
 def test_classic_runs_skip_query_history():

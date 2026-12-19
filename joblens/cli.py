@@ -26,6 +26,8 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--profile", help="Databricks CLI profile (default: standard authentication)")
     p.add_argument("--format", choices=FORMATS, default="text", help="output format")
     p.add_argument("--output", "-o", help="write to this file instead of the terminal")
+    p.add_argument("--warehouse-id", help="SQL warehouse used to read system tables from here")
+    p.add_argument("--billing-view", help="billing usage table, e.g. system.billing.usage")
     p.add_argument("--no-collectors", action="store_true", help="only use the Jobs API")
     p.add_argument("--store-sql-text", action="store_true", help="show normalized SQL previews")
     p.add_argument("--debug", action="store_true", help="show tracebacks")
@@ -105,6 +107,10 @@ def _kwargs(a: argparse.Namespace) -> dict[str, Any]:
     kw: dict[str, Any] = {"collectors": not a.no_collectors}
     if a.store_sql_text:
         kw["store_sql_text"] = True
+    if a.warehouse_id:
+        kw["warehouse_id"] = a.warehouse_id
+    if a.billing_view:
+        kw["billing_view"] = a.billing_view
     return kw
 
 
