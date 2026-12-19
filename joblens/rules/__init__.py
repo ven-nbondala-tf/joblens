@@ -14,6 +14,7 @@ from .runtime_change import runtime_change
 from .small_files import small_files
 from .spot_instability import spot_instability
 from .statements import new_statement, performance_mode_change, statement_regression
+from .step_regression import step_regression
 
 log = logging.getLogger("joblens")
 
@@ -28,6 +29,7 @@ RULES: list[Rule] = [
     statement_regression,
     new_statement,
     performance_mode_change,
+    step_regression,
 ]
 
 

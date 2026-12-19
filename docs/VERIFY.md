@@ -53,6 +53,16 @@ items below could not be confirmed without a live workspace. Each says how to ch
 | Page size | 250 per page, at most 8 pages per run. | Run a job with more than 2000 statements. |
 | Fingerprints | Dropping literals and collapsing lists is enough to match the same statement across runs. Statements that embed generated names (for example a temp view per run) still differ, and show up as new. | Diagnose a job with dynamic table names. |
 
+## Step tracking (milestone 5)
+
+| Item | Assumption in the code | How to check |
+|---|---|---|
+| Run id | `{{job.run_id}}` is the parent job run id, equal to the `run_id` that `diagnose` reads for the same run. If it is a task run id, steps will never match. | Run a job, write a step, compare the stored `run_id` with `jobs.get_run`. |
+| Missing table detection | A missing table raises an error whose text contains `TABLE_OR_VIEW_NOT_FOUND` or "cannot be found". | Call `diagnose` before any step was written. There must be no limitation. |
+| Append on serverless | `createDataFrame(..., ddl).write.mode("append").saveAsTable` works in a serverless task. | Call `joblens.flush()` in a serverless job. |
+| Retries | A retried task records its steps twice under one run id, and the collector sums them. | Retry a task and look at the step total. |
+| Timestamps | `started_at` is naive UTC. | Compare with the run start. |
+
 ## Cost (milestone 3 onward)
 
 Not started in this milestone. Items are added here as each collector is built.

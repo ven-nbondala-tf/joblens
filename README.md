@@ -37,7 +37,7 @@ Run: https://<workspace>/#job/1/run/100
 
 ## Status
 
-Milestones 1 to 4 of 8 are done. What works today:
+Milestones 1 to 5 of 8 are done. What works today:
 
 - `diagnose(job_id=...)` and `diagnose(run_id=...)`, on classic, serverless and mixed jobs.
 - Comparison against the previous successful runs (median, MAD, robust z-score).
@@ -57,7 +57,9 @@ Milestones 1 to 4 of 8 are done. What works today:
   runs, with elapsed time and compute-seconds. Rules `statement_regression`, `new_statement` and
   `performance_mode_change`.
 
-Not built yet: `track()`, `sweep()`, the CLI, event logs and LLM narration. Serverless cost is a
+- `joblens.track()` to time steps inside your own code, and the `step_regression` rule.
+
+Not built yet: `sweep()`, the CLI, event logs and LLM narration. Serverless cost is a
 relative figure (compute-seconds), never dollars.
 
 ## Install
@@ -180,6 +182,34 @@ compared with the same statement in earlier runs. The report shows regressed and
 The statement text is not stored or shown unless you set `store_sql_text=True`. Even then it is
 the normalized text with literals removed.
 
+### Timing steps in your code
+
+When the report says a task got slower but not why, time the steps inside it:
+
+```python
+import joblens
+
+joblens.set_run(job_id=dbutils.widgets.get("job_id"), run_id=dbutils.widgets.get("run_id"))
+
+with joblens.track("load_orders"):
+    df = spark.table("main.sales.orders")
+
+@joblens.track("transform")
+def transform(df): ...
+
+joblens.flush()   # one write to the steps table, at the end of the task
+```
+
+- `run_id` is the id of the whole job run (`{{job.run_id}}`), the same one `diagnose` uses. Without
+  it, steps cannot be matched to a run and `flush()` skips them.
+- Timings stay in memory until `flush()`, so a step costs no table write. Call `flush()` at the
+  end of the task, or use `track(..., flush=True)` for a step you must not lose.
+- `track` never fails your code. An exception inside the block passes through unchanged and the
+  step is recorded as failed.
+- The steps table is `joblens_steps` (`steps_table=` or `JOBLENS_STEPS_TABLE` to change it). If it
+  does not exist, `diagnose` skips steps quietly.
+- A step is flagged when it takes at least 1.5 times its earlier median and 5 seconds longer.
+
 ## What each data source needs
 
 | Source | Needs | If missing |
@@ -187,6 +217,7 @@ the normalized text with literals removed.
 | Jobs API | Can View on the job | The report says which call was denied. |
 | Table history | SELECT on the input tables, Spark session | Table skipped, limitation added. |
 | Query history | Can View on the warehouse, or your own queries on serverless | Statement checks skipped, limitation added. |
+| Steps table | SELECT on the steps table, Spark session | Steps skipped. Silent if the table does not exist. |
 | Cluster events | Can Attach To or Can Manage on the cluster, classic tasks only | Events skipped, limitation added. |
 | `save()` | Permission to create or append to the table, and a Spark session | Raises, or in `in_job` mode adds a limitation. |
 | `notify()` | An https webhook URL | Raises, or in `in_job` mode adds a limitation. |

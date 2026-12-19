@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from ..analysis.fingerprint import fingerprint, normalize
+from ..analysis.fingerprint import fingerprint, safe_preview
 from ..models import RunSnapshot
 from ..session import Session
 
@@ -64,11 +64,8 @@ def aggregate(queries: list[Any], store_text: bool) -> dict[str, dict[str, Any]]
                 "compute_s": 0.0,
                 "read_bytes": 0.0,
                 "failed": 0,
-                "preview": (
-                    normalize(text)[:160]
-                    if store_text
-                    else f"{str(getattr(q, 'statement_type', '') or 'SQL')} statement {fp}"
-                ),
+                "preview": (safe_preview(text) if store_text else None)
+                or f"{str(getattr(q, 'statement_type', '') or 'SQL')} statement {fp}",
             },
         )
         a["count"] += 1

@@ -64,6 +64,8 @@ class RunSnapshot:
     attrs: dict[str, str] = field(default_factory=dict)
     # fingerprint -> {count, total_s, compute_s, read_bytes, failed, preview} (query history)
     statements: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # step name -> seconds, written by joblens.track
+    steps: dict[str, float] = field(default_factory=dict)
 
     def task(self, key: str) -> TaskSnapshot | None:
         for t in self.tasks:

@@ -13,3 +13,6 @@
   `small_files`, `runtime_change` and `spot_instability` rules.
 - Milestone 4: query history collector, SQL fingerprints, compute-seconds, statement diffs, and the
   `statement_regression`, `new_statement` and `performance_mode_change` rules.
+- Milestone 5: `joblens.track`, `set_run`, `flush`, the steps collector and `step_regression`.
+  Literal redaction in statement previews now covers double quotes and backslash escapes, and
+  shows nothing when a quote survives.

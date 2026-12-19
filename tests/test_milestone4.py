@@ -159,3 +159,22 @@ def test_performance_mode_change_rule():
     r = diagnose(run_id=TARGET, client=W(runs, []))
     s = next(x for x in r.suspects if x.rule == "performance_mode_change")
     assert s.evidence["switched_to_standard"] and "STANDARD" in s.title
+
+
+def test_literals_never_survive_in_text_previews():
+    from joblens.analysis.fingerprint import safe_preview
+
+    secrets = [
+        "select * from t where email = 'a\\'b@x.com' and k = \"tok-123\"",
+        "select * from t where n = 'it''s secret'",
+        "insert into t values ('pw123', \"pw456\")",
+    ]
+    for sql in secrets:
+        p = safe_preview(sql)
+        assert p is not None and not any(
+            w in p for w in ("x.com", "tok-", "secret", "pw1", "pw4")
+        ), p
+    assert fingerprint(secrets[0]) == fingerprint(
+        "select * from t where email = 'other' and k = \"zzz\""
+    )
+    assert safe_preview("select * from t where a = 'unterminated") is None

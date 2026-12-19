@@ -10,10 +10,12 @@ from . import narrate
 from .analysis import baseline as baseline_mod
 from .analysis import compare as compare_mod
 from .analysis import statements as statements_mod
+from .analysis import steps as steps_mod
 from .collectors import clusters as clusters_collector
 from .collectors import cost as cost_collector
 from .collectors import jobs as jobs_collector
 from .collectors import queries as queries_collector
+from .collectors import steps as steps_collector
 from .collectors import tables as tables_collector
 from .config import Config, get_config
 from .errors import JoblensError
@@ -181,6 +183,7 @@ def _diagnose(
                 ("table statistics", lambda r: tables_collector.enrich_tables(session, r)),
                 ("cluster events", lambda r: clusters_collector.enrich_clusters(session, r)),
                 ("query history", lambda r: queries_collector.enrich_queries(session, r)),
+                ("tracked steps", lambda r: steps_collector.enrich_steps(session, r)),
                 ("cost", lambda r: cost_collector.enrich_cost(r, cfg)),
             ]
             for name, step in steps:
@@ -204,8 +207,16 @@ def _diagnose(
         )
 
     stmt_diffs = statements_mod.diff_statements(target, baselines, cfg)
+    step_diffs = steps_mod.diff_steps(target, baselines, cfg)
     ctx = Ctx(
-        target, baselines, metrics, cfg, mode=mode, low_history=low_history, statements=stmt_diffs
+        target,
+        baselines,
+        metrics,
+        cfg,
+        mode=mode,
+        low_history=low_history,
+        statements=stmt_diffs,
+        steps=step_diffs,
     )
     suspects, lim = run_rules(ctx)
     limits += lim
@@ -236,6 +247,7 @@ def _diagnose(
         suspects=suspects,
         metrics=metrics,
         statements=stmt_diffs,
+        steps=step_diffs,
         cost=_cost(target, baselines),
         baseline_run_ids=[b.run_id for b in baselines],
         limitations=_dedupe(limits),
