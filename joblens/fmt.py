@@ -14,6 +14,19 @@ def seconds(s: float | None) -> str:
     return f"{s / 3600:.1f} h"
 
 
+def _exact(s: float) -> str:
+    m, sec = divmod(round(float(s)), 60)
+    return f"{m} min {sec} s" if m else f"{sec} s"
+
+
+def seconds_pair(a: float | None, b: float | None) -> tuple[str, str]:
+    """Two durations for "from X to Y". If rounding would make them read the same, show seconds."""
+    x, y = seconds(a), seconds(b)
+    if a is not None and b is not None and x == y and round(a) != round(b):
+        return _exact(a), _exact(b)
+    return x, y
+
+
 def pct(p: float | None, digits: int = 0) -> str:
     if p is None:
         return "n/a"

@@ -34,16 +34,16 @@ def statement_regression(ctx: Ctx) -> list[Suspect]:
         return []
     added = sum((d.target_s or 0.0) - (d.baseline_s or 0.0) for d in rows)
     top = rows[0]
+    before, after = fmt.seconds_pair(top.baseline_s, top.target_s)
     share = _share(ctx, added)
     return [
         Suspect(
             rule="statement_regression",
             title=(
-                f"A SQL statement went from {fmt.seconds(top.baseline_s)} to "
-                f"{fmt.seconds(top.target_s)}"
+                f"A SQL statement went from {before} to {after}"
                 if len(rows) == 1
                 else f"{len(rows)} SQL statements got slower; the worst went from "
-                f"{fmt.seconds(top.baseline_s)} to {fmt.seconds(top.target_s)}"
+                f"{before} to {after}"
             ),
             confidence=ctx.confidence(0.8 if share and share >= 0.5 else 0.65),
             explained_share=share,

@@ -14,13 +14,11 @@ def step_regression(ctx: Ctx) -> list[Suspect]:
     total = ctx.total_delta_s
     share = max(0.0, min(1.0, added / total)) if total and total > 0 else None
     top = ctx.steps[0]
+    before, after = fmt.seconds_pair(top.baseline_s, top.target_s)
     return [
         Suspect(
             rule="step_regression",
-            title=(
-                f"Step '{top.step}' went from {fmt.seconds(top.baseline_s)} to "
-                f"{fmt.seconds(top.target_s)}"
-            ),
+            title=(f"Step '{top.step}' went from {before} to {after}"),
             confidence=ctx.confidence(0.9 if share and share >= 0.5 else 0.75),
             explained_share=share,
             evidence={

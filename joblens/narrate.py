@@ -73,10 +73,8 @@ def _evidence_line(s: Suspect) -> str:
             kind = f"a {what} statement" if what.isupper() else "one statement"
             n = len(rows)
             more = f" ({n} statements got slower in total)" if n > 1 else ""
-            return (
-                f"a slower SQL statement: {kind} went from {fmt.seconds(r.get('before_s'))} "
-                f"to {fmt.seconds(r.get('after_s'))}{more}"
-            )
+            before, after = fmt.seconds_pair(r.get("before_s"), r.get("after_s"))
+            return f"a slower SQL statement: {kind} went from {before} to {after}{more}"
     return _lower_first(s.title)
 
 
