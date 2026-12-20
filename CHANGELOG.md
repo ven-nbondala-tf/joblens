@@ -1,6 +1,19 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.1
+
+- The Git commit is now read from task-level `git_source`, which the Jobs API uses for multi-task
+  runs, so the code change cause works for jobs that run from Git.
+- Python imports such as `from pkg.mod import x` in a notebook are no longer read as tables.
+- joblens's own history and steps tables are no longer counted as job inputs.
+- Input growth counts as a cause, with lower confidence, when fixed start-up time makes the runtime
+  rise by less than the input. File counts are left to the small files rule.
+- Durations that round to the same text ("2 min to 2 min") are shown to the second.
+- System table queries for statements and billing are limited to the time range of the runs, and
+  the note about statement lag names the exact rerun command.
+- Apache License 2.0 added, and PyPI publishing from a GitHub release.
+
+## 0.1.0
 
 - Report redesign: plain-language summary, "most likely cause" with confidence in words, readable
   metric names, repeated task settings grouped into one row, cost shown in plain units, and
