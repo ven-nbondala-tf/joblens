@@ -6,10 +6,10 @@ import pytest
 from joblens import api, diagnose
 from joblens.rules import RULES
 
-from . import test_milestone3 as m3
-from . import test_milestone4 as m4
-from . import test_milestone5 as m5
-from . import test_milestone7 as m7
+from . import test_billing_eventlogs_llm as m7
+from . import test_statements as m4
+from . import test_tables_events_cost as m3
+from . import test_track as m5
 from .conftest import DAY, T0, FakeW, history, run_dict, task_dict
 
 TARGET = 100

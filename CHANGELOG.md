@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- README images and the text sample now come from real runs on Databricks. The rendered samples,
+  `scripts/render_samples.py` and three duplicate example scripts were removed, and test files are
+  named by topic.
+
 ## 0.1.1
 
 - The Git commit is now read from task-level `git_source`, which the Jobs API uses for multi-task
@@ -18,7 +24,7 @@
 - Report redesign: plain-language summary, "most likely cause" with confidence in words, readable
   metric names, repeated task settings grouped into one row, cost shown in plain units, and
   limitations collapsed under "What joblens could not check". Text and Markdown follow the same
-  layout. `Report.to_text()` added. `scripts/render_samples.py` renders the README images.
+  layout. `Report.to_text()` added.
 - README rewritten for first-time users; recording guide and walkthrough notebook added.
 - Milestone 1: package skeleton, Jobs API collector, robust comparison against a baseline,
   four rules (`code_change`, `data_growth`, `cluster_config_change`, `queue_or_compute_wait`),

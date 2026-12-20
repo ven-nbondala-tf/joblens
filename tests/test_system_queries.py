@@ -6,7 +6,7 @@ from joblens import cli, diagnose
 from joblens.collectors import queries
 
 from .conftest import FakeW
-from .test_milestone4 import NEW, TARGET, A, B, W, serverless_runs
+from .test_statements import NEW, TARGET, A, B, W, serverless_runs
 
 MIB = 1024**2
 
@@ -83,7 +83,7 @@ def test_spill_comes_from_system_table_column():
 
 
 def test_system_table_failure_falls_back_to_the_rest_api_with_a_limitation():
-    from .test_milestone4 import build
+    from .test_statements import build
 
     qs = build([(A, 60), (B, 900)], [(A, 60), (B, 300)])
     r = diagnose(run_id=TARGET, client=W(serverless_runs(), qs), spark=SysSpark({}, fail=True))
@@ -165,7 +165,7 @@ def test_cli_passes_warehouse_id(capsys):
 
 def test_classic_runs_never_query_the_system_table():
     sp = SysSpark({})
-    from .test_milestone4 import DAY, T0, history, run_dict, task_dict
+    from .test_statements import DAY, T0, history, run_dict, task_dict
 
     runs = history(10) + [
         run_dict(TARGET, index=10, tasks=[task_dict("load", seconds=2400, start=T0 + 10 * DAY)])
