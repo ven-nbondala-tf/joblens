@@ -108,8 +108,8 @@ def summarize(
     if status == "normal":
         return f"This run took {t}. That is within the normal range for this job (usually {b})."
     if status == "improved":
-        return f"This run took {t}, {fmt.seconds(abs(delta))} faster than the usual {b}."
-    opening = f"This run took {t}, {fmt.seconds(delta)} longer than the usual {b}."
+        return f"This run took {t}, which is {fmt.seconds(abs(delta))} faster than the usual {b}."
+    opening = f"This run took {t}, which is {fmt.seconds(delta)} longer than the usual {b}."
     if not suspects:
         names = [fmt.metric_label(m.name) for m in flagged if m.name != "wall_s"][:3]
         changed = f" The biggest changes were in: {', '.join(names)}." if names else ""

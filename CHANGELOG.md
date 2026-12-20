@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3
+
+- The summary reads "took 2 min, which is 43 s longer than the usual 1 min 16 s", so the two
+  numbers cannot be read as one duration.
+- A Python import such as `from joblens.notebook import run_report` in a notebook's source is no
+  longer guessed as an input table.
+- Screenshots come from 0.1.3.
+
 ## 0.1.2
 
 - README images and the text sample now come from real runs on Databricks. The rendered samples,

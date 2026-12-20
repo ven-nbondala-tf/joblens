@@ -81,3 +81,17 @@ def test_parsed_source_skips_joblens_tables():
     s = NS(inputs=None, w=w, cfg=NS(history_table="a.b.joblens_runs", steps_table=None))
     tables, _ = discover_inputs(s, snap)
     assert [t.name for t in tables] == ["a.b.orders"]
+
+
+def test_python_import_of_a_dotted_module_is_not_a_table():
+    from joblens.collectors.tables import parse_source
+
+    assert parse_source("from joblens.notebook import run_report\nfrom a.b.c import d") == []
+    assert parse_source("select * from a.b.orders") == ["a.b.orders"]
+
+
+def test_summary_separates_the_run_time_from_the_difference():
+    from joblens.narrate import summarize
+
+    text = summarize("regressed", 57.0, 119.6, 76.0, [], [], False)
+    assert "took 2 min, which is 44 s longer than the usual 1 min 16 s" in text
