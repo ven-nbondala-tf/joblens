@@ -6,6 +6,7 @@ import re
 import time
 from typing import Any
 
+from .. import fmt
 from ..collectors import jobs as jobs_collector
 from ..models import RunSnapshot
 
@@ -63,7 +64,7 @@ def select_baseline(
             break
     if len(runs) < 3:
         limits.append(
-            f"Only {len(runs)} earlier successful run(s) found. "
+            f"Only {fmt.plural(len(runs), 'earlier successful run')} found. "
             "Confidence is low with fewer than 3 baseline runs."
         )
     return runs, limits

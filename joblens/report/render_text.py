@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import textwrap
 
+from .. import fmt
 from ..models import Report
 from .explain import confidence_line, evidence_rows, metric_rows, note
 
@@ -72,7 +73,7 @@ def render_text(r: Report, show_all_metrics: bool = False) -> str:
             out.append(textwrap.fill(lim, 90, initial_indent="  - ", subsequent_indent="    "))
     out += [
         "",
-        f"Compared with {len(r.baseline_run_ids)} earlier successful run(s). "
+        f"Compared with {fmt.plural(len(r.baseline_run_ids), 'earlier successful run')}. "
         f"joblens {r.joblens_version}.",
     ]
     if r.run_page_url:

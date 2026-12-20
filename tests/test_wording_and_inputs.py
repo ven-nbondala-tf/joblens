@@ -95,3 +95,32 @@ def test_summary_separates_the_run_time_from_the_difference():
 
     text = summarize("regressed", 57.0, 119.6, 76.0, [], [], False)
     assert "took 2 min, which is 44 s longer than the usual 1 min 16 s" in text
+
+
+def test_small_values_and_mid_increases_stay_readable():
+    assert fmt.seconds(0.34) == "under 1 s" and fmt.seconds(0) == "0 s"
+    assert fmt.pct(311) == "+311%" and fmt.pct(1275) == "14×"
+    assert fmt.plural(1, "run") == "1 run" and fmt.plural(10, "run") == "10 runs"
+
+
+def test_step_cause_reads_as_a_sentence():
+    from joblens.models import Suspect
+    from joblens.narrate import summarize
+
+    step = Suspect(
+        "step_regression",
+        "Step 'transform' went from 0 s to 1 min 3 s",
+        0.9,
+        0.8,
+        {"steps": [{"step": "transform", "before_s": 0.34, "after_s": 63.0}]},
+        [],
+        "step",
+    )
+    text = summarize("regressed", 293.0, 110.0, 28.0, [step], [], False)
+    assert "The most likely reason is the step 'transform', which went from under 1 s to" in text
+
+
+def test_missing_cost_is_said_once():
+    from joblens.models import CostInfo
+
+    assert not CostInfo().label.lower().startswith("cost")

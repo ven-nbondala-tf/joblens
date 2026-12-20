@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.4
+
+- Increases switch from percent to a multiple at 1000 percent instead of 300, so one table no
+  longer mixes "+293%" with "4x".
+- Durations under half a second read "under 1 s" instead of "0 s".
+- A slower tracked step reads as a sentence in the summary: "the step 'transform', which went
+  from under 1 s to 1 min 3 s".
+- Missing cost says what to do ("Set billing_view to see billed cost") instead of "Cost: Cost not
+  available".
+- Counts read "1 earlier successful run" and "10 earlier successful runs", not "run(s)".
+- README: offline install includes `databricks-sdk`, and the version pin advice says what fix
+  releases do.
+
 ## 0.1.3
 
 - The summary reads "took 2 min, which is 43 s longer than the usual 1 min 16 s", so the two

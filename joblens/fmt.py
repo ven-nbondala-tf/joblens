@@ -7,6 +7,8 @@ def seconds(s: float | None) -> str:
     if s is None:
         return "n/a"
     s = float(s)
+    if 0 < s < 0.5:
+        return "under 1 s"
     if round(s) < 60:
         return f"{s:.0f} s"
     if round(s) < 600:
@@ -32,10 +34,10 @@ def seconds_pair(a: float | None, b: float | None) -> tuple[str, str]:
 
 
 def pct(p: float | None, digits: int = 0) -> str:
-    """'+57%'. From 300 percent up, a multiple reads better: '46x' instead of '+4491%'."""
+    """'+57%'. From 1000 percent up, a multiple reads better: '46x' instead of '+4491%'."""
     if p is None:
         return "n/a"
-    if p >= 300:
+    if p >= 1000:
         return f"{1 + p / 100:.0f}\u00d7"
     return f"{p:+.{digits}f}%"
 
@@ -201,3 +203,8 @@ def metric_order(name: str) -> tuple[int, str]:
     if name.startswith("cost."):
         return (50, name)
     return (40, name)
+
+
+def plural(n: int, word: str) -> str:
+    """'1 run', '3 runs'."""
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"

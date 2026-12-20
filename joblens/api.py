@@ -184,8 +184,8 @@ def _diagnose(
                 baselines.append(snap)
         if len(baselines) < 3:
             limits.append(
-                f"Comparing with {len(baselines)} chosen run(s). Confidence is low with fewer "
-                "than 3 baseline runs."
+                f"Comparing with {fmt.plural(len(baselines), 'chosen run')}. Confidence is low "
+                "with fewer than 3 baseline runs."
             )
     else:
         baselines, lim = baseline_mod.select_baseline(
@@ -196,8 +196,8 @@ def _diagnose(
         usable = [b for b in baselines if keys <= {t.task_key for t in b.tasks}]
         if len(usable) < len(baselines):
             limits.append(
-                f"{len(baselines) - len(usable)} earlier run(s) lacked some of the tasks being "
-                "compared and were left out."
+                f"{fmt.plural(len(baselines) - len(usable), 'earlier run')} lacked some of the "
+                "tasks being compared and were left out."
             )
         baselines = usable
 
