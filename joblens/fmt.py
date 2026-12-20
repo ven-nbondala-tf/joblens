@@ -7,8 +7,12 @@ def seconds(s: float | None) -> str:
     if s is None:
         return "n/a"
     s = float(s)
-    if s < 90:
+    if round(s) < 60:
         return f"{s:.0f} s"
+    if round(s) < 600:
+        # Under 10 minutes the seconds matter: "1 min 59 s", not "2 min" next to "76 s".
+        m, sec = divmod(round(s), 60)
+        return f"{m} min {sec} s" if sec else f"{m} min"
     if s < 5400:
         return f"{s / 60:.0f} min"
     return f"{s / 3600:.1f} h"
@@ -28,9 +32,20 @@ def seconds_pair(a: float | None, b: float | None) -> tuple[str, str]:
 
 
 def pct(p: float | None, digits: int = 0) -> str:
+    """'+57%'. From 300 percent up, a multiple reads better: '46x' instead of '+4491%'."""
     if p is None:
         return "n/a"
+    if p >= 300:
+        return f"{1 + p / 100:.0f}\u00d7"
     return f"{p:+.{digits}f}%"
+
+
+def vs_usual(p: float | None) -> str:
+    """'+57% vs the usual' or '46x the usual'."""
+    if p is None:
+        return ""
+    text = pct(p)
+    return f"{text} the usual" if text.endswith("\u00d7") else f"{text} vs the usual"
 
 
 def size(b: float | None) -> str:
@@ -81,7 +96,7 @@ def times(target: float | None, base: float | None) -> str:
 def signed_seconds(delta: float | None) -> str:
     if delta is None:
         return "n/a"
-    sign = "+" if delta >= 0 else "\u2212"
+    sign = "+" if delta >= 0 else "-"
     return f"{sign}{seconds(abs(delta))}"
 
 

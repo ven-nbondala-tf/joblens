@@ -68,7 +68,7 @@ def _cost(target: RunSnapshot, baselines: list[RunSnapshot]) -> CostInfo:
         value = target.extras[key]
         med = statistics.median(base) if base else None
         pct = ((value - med) / med * 100.0) if med else None
-        vs = f" ({fmt.pct(pct)} vs the usual)" if pct is not None else ""
+        vs = f" ({fmt.vs_usual(pct)})" if pct is not None else ""
         if kind == "exact":
             text = (
                 f"Billed cost: ${value:,.2f} at list price{vs}. Excludes discounts and cloud "

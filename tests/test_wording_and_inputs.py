@@ -28,3 +28,56 @@ def test_history_and_steps_tables_are_not_inputs():
     )
     tables, _ = discover_inputs(s, snap)
     assert [t.name for t in tables] == ["a.b.orders"]
+
+
+def test_durations_under_ten_minutes_keep_their_seconds():
+    assert fmt.seconds(76) == "1 min 16 s" and fmt.seconds(119) == "1 min 59 s"
+    assert fmt.seconds(120) == "2 min" and fmt.seconds(59.4) == "59 s"
+    assert fmt.seconds(1500) == "25 min" and fmt.seconds(9000) == "2.5 h"
+    assert fmt.signed_seconds(-43) == "-43 s"
+
+
+def test_large_increases_read_as_multiples():
+    assert fmt.pct(57) == "+57%" and fmt.pct(299) == "+299%"
+    assert fmt.pct(4491) == "46×"
+    assert fmt.vs_usual(57) == "+57% vs the usual" and fmt.vs_usual(4491) == "46× the usual"
+
+
+def test_new_statement_and_commit_are_connected_in_the_summary():
+    from joblens.models import Suspect
+    from joblens.narrate import summarize
+
+    new = Suspect(
+        "new_statement",
+        "1 new SQL statement added 54 s",
+        0.6,
+        0.95,
+        {"statements": [{"statement": "SELECT statement x", "after_s": 54.0}], "seconds_added": 54},
+        [],
+        "code",
+    )
+    code = Suspect(
+        "code_change",
+        "Code change in commit 22203d0",
+        0.6,
+        0.95,
+        {"commit_before": "ab9e21e00000", "commit_after": "22203d0aaaaa"},
+        [],
+        "code",
+    )
+    text = summarize("regressed", 57.0, 119.0, 76.0, [new, code], [], False)
+    assert "a SQL statement that earlier runs did not have, which added 54 s" in text
+    assert "The Git commit also changed in this run (to 22203d0)" in text
+    assert "Also possible" not in text
+
+
+def test_parsed_source_skips_joblens_tables():
+    import base64
+
+    src = "df = spark.table('a.b.orders')\nspark.sql('select * from a.b.joblens_runs')"
+    task = TaskSnapshot(task_key="r", source_path="/Repos/x/nb", task_type="notebook")
+    snap = RunSnapshot(run_id=1, tasks=[task])
+    w = NS(workspace=NS(export=lambda *a, **k: NS(content=base64.b64encode(src.encode()))))
+    s = NS(inputs=None, w=w, cfg=NS(history_table="a.b.joblens_runs", steps_table=None))
+    tables, _ = discover_inputs(s, snap)
+    assert [t.name for t in tables] == ["a.b.orders"]

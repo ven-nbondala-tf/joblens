@@ -107,12 +107,12 @@ def evidence_rows(s: Suspect) -> list[Row]:
         elif k == "statements" and isinstance(v, list):
             for st in v[:3]:
                 text = str(st.get("statement") or "(statement text not stored)")
-                timing = (
-                    f"{fmt.seconds(st.get('before_s'))} \u2192 {fmt.seconds(st.get('after_s'))}"
-                    if st.get("before_s") is not None
-                    else f"new, {fmt.seconds(st.get('after_s'))}"
-                )
-                rows.append(Row(timing, text[:140], code=True))
+                if st.get("before_s") is not None:
+                    before, after = fmt.seconds_pair(st.get("before_s"), st.get("after_s"))
+                    label = f"Slower statement, {before} \u2192 {after}"
+                else:
+                    label = f"New statement, {fmt.seconds(st.get('after_s'))}"
+                rows.append(Row(label, text[:140], code=True))
         elif k == "steps" and isinstance(v, list):
             for st in v[:3]:
                 rows.append(

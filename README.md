@@ -33,34 +33,43 @@ next.
 
 ## Install
 
-joblens is not on PyPI yet (publishing is set up in `.github/workflows/publish.yml` and runs on
-the first release). Until then, install it from GitHub, or build a wheel and put it in a Unity
-Catalog volume so every cluster can use it.
-
 ```bash
-pip install "git+https://github.com/ven-nbondala-tf/joblens.git"
+pip install joblens
 ```
 
-```bash
-git clone https://github.com/ven-nbondala-tf/joblens.git && cd joblens
-python -m build --wheel                     # dist/joblens-0.1.0-py3-none-any.whl
-databricks fs cp dist/joblens-0.1.0-py3-none-any.whl dbfs:/Volumes/<catalog>/<schema>/<volume>/
-```
-
-In a notebook: `%pip install /Volumes/<catalog>/<schema>/<volume>/joblens-0.1.0-py3-none-any.whl`.
-In a job: add the same path as a task library (classic compute) or as an environment dependency
-(serverless).
-
-Needs Python 3.10 or newer, `databricks-sdk` 0.55 or newer and `pyyaml`. `pyspark` is optional; it
+joblens is on [PyPI](https://pypi.org/project/joblens/). It needs Python 3.10 or newer,
+`databricks-sdk` 0.55 or newer and `pyyaml`, which pip installs with it. `pyspark` is optional; it
 is only used, when present, for table statistics, tracked steps, billing and `save()`.
+
+Where to put it on Databricks:
+
+| Where | How |
+|---|---|
+| A notebook | `%pip install joblens` in the first cell. After upgrading a version the notebook already imported, run `dbutils.library.restartPython()`. |
+| A job on classic compute | Add a PyPI library to the task: `libraries: [{pypi: {package: "joblens>=0.1,<0.2"}}]` |
+| A job on serverless compute | `%pip install "joblens>=0.1,<0.2"` in the notebook's first cell, or add `joblens` to the notebook's Environment panel |
+| A laptop or CI | `pip install joblens`, then use the `joblens` command or the library |
+
+Pin to a minor version (`joblens>=0.1,<0.2`) in jobs, so a new release cannot change a
+production job's output without you choosing to upgrade.
+
+If your compute cannot reach PyPI, download the wheel once and put it in a Unity Catalog volume:
+
+```bash
+pip download joblens --no-deps -d .
+databricks fs cp joblens-*-py3-none-any.whl dbfs:/Volumes/<catalog>/<schema>/<volume>/
+```
+
+Then `%pip install /Volumes/<catalog>/<schema>/<volume>/joblens-<version>-py3-none-any.whl`.
+
+To try unreleased changes from `main`: `pip install "git+https://github.com/ven-nbondala-tf/joblens.git"`.
 
 ## Quick start
 
-In any Databricks notebook, install it in the first cell (this restarts Python), then run it
-in the next:
+In a Databricks notebook:
 
 ```python
-%pip install "git+https://github.com/ven-nbondala-tf/joblens.git"
+%pip install joblens
 ```
 
 ```python
@@ -68,9 +77,6 @@ from joblens import diagnose
 
 diagnose(job_id=123).show()   # 123 is the job id from the job's URL: .../jobs/123
 ```
-
-Installing from GitHub needs the cluster to reach github.com. If it cannot, use the wheel in a
-volume (see [Install](#install)).
 
 That compares the job's latest completed run with its previous 10 successful runs and shows the
 report. Inside Databricks you are already signed in. On a laptop joblens uses your Databricks CLI
@@ -123,15 +129,16 @@ Any [setting](#configuration) can also be passed this way for one call.
 
 ```text
 joblens_demo_git (job 4182, run 9120455, serverless compute)
-Slower than usual: 2 min instead of the usual 76 s (+57%)
+Slower than usual: 1 min 59 s instead of the usual 1 min 16 s (+57%)
 
-This run took 2 min, 43 s longer than the usual 76 s. The most likely reason is 1 new SQL
-statement added 54 s. Also possible: code change in commit 22203d0.
+This run took 1 min 59 s, 43 s longer than the usual 1 min 16 s. The most likely reason is a
+SQL statement that earlier runs did not have, which added 54 s. The Git commit also changed
+in this run (to 22203d0), so that commit probably caused this. Check its diff.
 
 Most likely cause
-  1 new SQL statement added 54 s
+  A new SQL statement added 54 s
   Medium confidence · accounts for nearly all of the slowdown
-    new, 54 s  SELECT statement fedb973b26ae
+    New statement, 54 s  SELECT statement fedb973b26ae
   Next steps
     1. Check whether the new statement is intended. A recent code change often adds one.
     2. If it is, review its cost on its own: filters, joins and the size of its inputs.
@@ -179,8 +186,8 @@ The images are the cards joblens produced for the slow run.
 - **A slower SQL statement.** The same join, with the same text, became slower because each key
   matched far more rows. joblens names the join step and the statement.
   [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s3-sql-light.png)
-- **A code change.** A new commit added a wide cross join. joblens shows the new statement, the
-  commit change from `ab9e21e` to `22203d0` and a link to the diff. [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s5-code-change-light.png)
+- **A code change.** A new commit added a wide cross join. joblens shows the new statement, says
+  the commit (from `ab9e21e` to `22203d0`) probably caused it, and links to the diff. [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s5-code-change-light.png)
 - **More input data.** The input table grew by 2.5 times. joblens reports the slower step and the
   growth in input size and rows, and lists them in the table of changes.
   [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s6-growth-light.png)
@@ -431,13 +438,18 @@ to `diagnose` wins over `configure()`, which wins over environment variables.
 python3.13 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 pytest --cov                       # fails under 90 percent coverage
-ruff check . && mypy joblens
-python -m build --wheel
+ruff check . && ruff format --check joblens tests && mypy joblens
+python -m build && twine check --strict dist/*
 ```
+
+To release: raise `__version__` in `joblens/__init__.py`, add the changes under that version in
+`CHANGELOG.md`, merge, then create a GitHub release with the tag `v<version>` (for example
+`v0.1.2`). `.github/workflows/publish.yml` builds it, checks that the tag matches the version and
+uploads it to PyPI. A draft release, or a tag that does not match the version, publishes nothing.
 
 CI runs the tests on Python 3.10 to 3.13 and on the oldest supported SDK, and installs the built
 wheel into a clean environment. See [docs/ARCHITECTURE.md](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/ARCHITECTURE.md) before adding a
-cause or a data source, and [docs/RECORDING.md](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/RECORDING.md) for the demo video script.
+cause or a data source, and [docs/RECORDING.md](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/RECORDING.md) for how to retake the screenshots.
 
 ## License
 

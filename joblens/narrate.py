@@ -75,6 +75,16 @@ def _evidence_line(s: Suspect) -> str:
             more = f" ({n} statements got slower in total)" if n > 1 else ""
             before, after = fmt.seconds_pair(r.get("before_s"), r.get("after_s"))
             return f"a slower SQL statement: {kind} went from {before} to {after}{more}"
+    if s.rule == "new_statement":
+        rows = ev.get("statements") or []
+        n = len(rows)
+        added = float(ev.get("seconds_added") or 0)
+        what = (
+            "a SQL statement that earlier runs did not have"
+            if n == 1
+            else (f"{n} SQL statements that earlier runs did not have")
+        )
+        return f"{what}, which added {fmt.seconds(added)}"
     return _lower_first(s.title)
 
 
@@ -114,6 +124,15 @@ def summarize(
         )
     first = suspects[0]
     parts = [opening, f"The most likely reason is {_evidence_line(first)}."]
+    code = next((s for s in suspects[1:] if s.rule == "code_change"), None)
+    if code and first.rule in ("new_statement", "statement_regression", "step_regression"):
+        # The commit is usually why a statement or step changed, so say how they connect.
+        sha = fmt.short_sha(code.evidence.get("commit_after"))
+        parts.append(
+            f"The Git commit also changed in this run (to {sha}), so that commit probably caused "
+            "this. Check its diff."
+        )
+        suspects = [s for s in suspects if s is not code]
     if len(suspects) > 1:
         others = [_lower_first(s.title) for s in suspects[1:3]]
         parts.append("Also possible: " + "; ".join(others) + ".")
