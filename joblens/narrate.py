@@ -75,6 +75,12 @@ def _evidence_line(s: Suspect) -> str:
             more = f" ({n} statements got slower in total)" if n > 1 else ""
             before, after = fmt.seconds_pair(r.get("before_s"), r.get("after_s"))
             return f"a slower SQL statement: {kind} went from {before} to {after}{more}"
+    if s.rule == "step_regression":
+        rows = ev.get("steps") or []
+        if rows:
+            r = rows[0]
+            before, after = fmt.seconds_pair(r.get("before_s"), r.get("after_s"))
+            return f"the step '{r.get('step')}', which went from {before} to {after}"
     if s.rule == "new_statement":
         rows = ev.get("statements") or []
         n = len(rows)

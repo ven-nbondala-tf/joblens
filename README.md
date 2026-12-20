@@ -50,17 +50,23 @@ Where to put it on Databricks:
 | A job on serverless compute | `%pip install "joblens>=0.1.3,<0.2"` in the notebook's first cell, or add `joblens` to the notebook's Environment panel |
 | A laptop or CI | `pip install joblens`, then use the `joblens` command or the library |
 
-Pin to a minor version (`joblens>=0.1.3,<0.2`, which allows fixes but not 0.2) in jobs, so a new release cannot change a
-production job's output without you choosing to upgrade.
+In jobs, pin to the current minor version (`joblens>=0.1.3,<0.2`). Fix releases such as 0.1.4 are
+picked up on the next run; 0.2, which may change behavior or the history table, is only used
+once you change the pin.
 
-If your compute cannot reach PyPI, download the wheel once and put it in a Unity Catalog volume:
+If your compute cannot reach PyPI, download the wheels once and put them in a Unity Catalog
+volume. joblens needs `databricks-sdk` 0.55 or newer, which older runtimes do not have, so take it
+too. Version 0.55.0 is the oldest joblens supports and needs only `requests` and `google-auth`:
 
 ```bash
-pip download joblens --no-deps -d .
-databricks fs cp joblens-*-py3-none-any.whl dbfs:/Volumes/<catalog>/<schema>/<volume>/
+pip download joblens "databricks-sdk==0.55.0" --no-deps -d joblens-wheels
+databricks fs cp -r joblens-wheels dbfs:/Volumes/<catalog>/<schema>/<volume>/joblens-wheels
 ```
 
-Then `%pip install /Volumes/<catalog>/<schema>/<volume>/joblens-<version>-py3-none-any.whl`.
+Then install from that folder only:
+`%pip install --no-index --find-links /Volumes/<catalog>/<schema>/<volume>/joblens-wheels joblens`.
+`requests`, `google-auth` and `pyyaml` are already part of the Databricks runtime. If the runtime
+already has `databricks-sdk` 0.55 or newer, pip keeps it.
 
 To try unreleased changes from `main`: `pip install "git+https://github.com/ven-nbondala-tf/joblens.git"`.
 
@@ -341,10 +347,11 @@ overwrite.
 
 ### SQL statements
 
-For serverless and SQL warehouse tasks joblens reads the statements the run issued and matches
-each one with the same statement in earlier runs. Literals, `IN (...)` lists, case and comments
-are ignored, so `WHERE d = '2026-01-01'` and `WHERE d = '2026-01-02'` are the same statement. Statement text is not stored or shown unless you set `store_sql_text=True`, and
-even then literals are removed.
+For serverless and SQL warehouse tasks joblens reads the statements the run issued and matches each
+one with the same statement in earlier runs. Literals, `IN (...)` lists, case and comments are
+ignored, so `WHERE d = '2026-01-01'` and `WHERE d = '2026-01-02'` are the same statement. Statement
+text is not stored or shown unless you set `store_sql_text=True`, and even then literals are
+removed.
 
 Where the statements come from:
 

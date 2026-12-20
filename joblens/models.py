@@ -113,7 +113,7 @@ class StepDiff:
 @dataclass
 class CostInfo:
     kind: str = "none"  # exact | estimated | relative | none
-    label: str = "Cost not available"
+    label: str = "Not available for this run. Set billing_view to see billed cost."
     value: float | None = None
     baseline_value: float | None = None
     pct_change: float | None = None
