@@ -85,8 +85,18 @@ def _cost(target: RunSnapshot, baselines: list[RunSnapshot]) -> CostInfo:
             )
         else:
             text = f"{fmt.seconds(value)} of SQL compute{vs}. This is compute used, not dollars."
+        # SQL compute says little about a run that spends most of its time outside SQL.
+        minor = unit == "compute-seconds" and value < 0.25 * (target.wall_s or 0)
+        if minor:
+            text += " Most of this run's time was spent outside SQL, so this is only part of it."
         return CostInfo(
-            kind=kind, label=text, value=value, baseline_value=med, pct_change=pct, unit=unit
+            kind=kind,
+            label=text,
+            value=value,
+            baseline_value=med,
+            pct_change=pct,
+            unit=unit,
+            representative=not minor,
         )
     return CostInfo()
 

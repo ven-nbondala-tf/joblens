@@ -124,3 +124,16 @@ def test_missing_cost_is_said_once():
     from joblens.models import CostInfo
 
     assert not CostInfo().label.lower().startswith("cost")
+
+
+def test_sql_compute_is_not_a_headline_number_for_a_mostly_python_run():
+    from joblens.api import _cost
+    from joblens.models import RunSnapshot
+
+    def snap(compute, wall):
+        return RunSnapshot(run_id=1, wall_s=wall, extras={"queries.compute_s": compute})
+
+    small = _cost(snap(2.0, 119.0), [snap(2.05, 59.0)] * 3)
+    assert not small.representative and "outside SQL" in small.label
+    big = _cost(snap(180.0, 120.0), [snap(4.0, 76.0)] * 3)
+    assert big.representative and "outside SQL" not in big.label

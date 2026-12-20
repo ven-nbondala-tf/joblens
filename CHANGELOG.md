@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.5
+
+- SQL compute is no longer shown next to the run's duration when it is a small part of the run.
+  A mostly Python run that was twice as slow showed "Compute used -2%" at the top of the card. The
+  cost line now says that most of the run's time was spent outside SQL.
+- The command line screenshot and GIF are rendered in a font that shows `--run-id` as two
+  hyphens.
+
 ## 0.1.4
 
 - Increases switch from percent to a multiple at 1000 percent instead of 300, so one table no
