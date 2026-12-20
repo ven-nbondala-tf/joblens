@@ -58,6 +58,18 @@ def parse_source(text: str) -> list[str]:
     return found
 
 
+_OWN_TABLE_KEYS = {"history_table", "steps_table"}
+
+
+def _own_tables(s: Session) -> set[str]:
+    cfg = s.cfg
+    return {
+        clean_name(str(x)).lower()
+        for x in (getattr(cfg, "history_table", None), getattr(cfg, "steps_table", None))
+        if x
+    }
+
+
 def discover_inputs(s: Session, snap: RunSnapshot) -> tuple[list[InputTable], list[str]]:
     """Explicit argument, then task parameters, then parsed source. Records low confidence."""
     limits: list[str] = []
@@ -73,6 +85,8 @@ def discover_inputs(s: Session, snap: RunSnapshot) -> tuple[list[InputTable], li
     pools = [t.params for t in snap.tasks] + [snap.job_params]
     for params in pools:
         for k, v in params.items():
+            if k in _OWN_TABLE_KEYS or clean_name(v).lower() in _own_tables(s):
+                continue  # joblens's own history and steps tables are not job inputs
             if _KEY_HINT.search(k) and valid_table_name(v):
                 found.setdefault(clean_name(v).lower(), InputTable(clean_name(v), "high"))
     if found:
