@@ -178,6 +178,10 @@ r.raise_if_slower(50)          # raise if 50 percent or more slower
 
 Each of these is a real serverless job with ten normal runs and one run made slower on purpose.
 The images are the cards joblens produced for the slow run.
+Each one also has a short scrolling GIF: [normal](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/media/s1-normal.gif), [slower step](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/media/s2-step.gif),
+[slower SQL statement](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/media/s3-sql.gif), [code change](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/media/s5-code-change.gif),
+[more input data](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/media/s6-growth.gif), [in a job's last task](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/media/in-job-task.gif) and
+[command line](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/media/cli.gif).
 
 - **Normal run.** An ordinary run is reported as normal, with the numbers it was compared with.
   [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s1-normal-light.png)
