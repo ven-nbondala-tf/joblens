@@ -162,7 +162,7 @@ def flush(table: str | None = None, *, spark: Any | None = None, quiet: bool = F
         usable = [r for r in batch if r.run_id is not None]
         if len(usable) < len(batch):
             log.warning(
-                "joblens: %d step(s) have no run id and were not saved", len(batch) - len(usable)
+                "joblens: steps without a run id were not saved: %d", len(batch) - len(usable)
             )
         if usable:
             now = datetime.now(timezone.utc).replace(tzinfo=None)

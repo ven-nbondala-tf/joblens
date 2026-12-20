@@ -164,3 +164,19 @@ def test_serverless_and_classic_detected_per_task():
     )
     r = diagnose(run_id=TARGET_ID, client=FakeW(runs))
     assert r.compute_type == "mixed"
+
+
+def test_data_growth_still_counts_when_start_up_time_dilutes_the_slowdown(monkeypatch):
+    # input grew 150 percent, runtime only 50 percent (fixed start-up time): lower confidence
+    monkeypatch.setattr(api, "ENRICHERS", [sizes(100, 250)])
+    r = run(target_run(1800))
+    growth = [s for s in r.suspects if s.rule == "data_growth"]
+    assert growth and growth[0].confidence == pytest.approx(0.5, abs=0.05)
+    assert growth[0].title == "Input grew 150%, while the runtime rose 50%"
+    assert "in line with the slowdown" not in r.summary
+
+
+def test_data_growth_ignored_when_runtime_barely_moves(monkeypatch):
+    monkeypatch.setattr(api, "ENRICHERS", [sizes(100, 1000)])
+    r = run(target_run(1500))  # +25 percent runtime against +900 percent input
+    assert all(s.rule != "data_growth" for s in r.suspects)

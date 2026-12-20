@@ -50,7 +50,7 @@ Where to put it on Databricks:
 | A job on serverless compute | `%pip install "joblens>=0.1.3,<0.2"` in the notebook's first cell, or add `joblens` to the notebook's Environment panel |
 | A laptop or CI | `pip install joblens`, then use the `joblens` command or the library |
 
-In jobs, pin to the current minor version (`joblens>=0.1.3,<0.2`). Fix releases such as 0.1.4 are
+In jobs, pin to the current minor version (`joblens>=0.1.3,<0.2`). Later 0.1 fix releases are
 picked up on the next run; 0.2, which may change behavior or the history table, is only used
 once you change the pin.
 
@@ -420,7 +420,7 @@ Admins: [docs/ADMIN.md](https://github.com/ven-nbondala-tf/joblens/blob/main/doc
 | Waiting for compute | queue or start-up time grew while execution did not | Jobs API |
 | Runtime change | Databricks Runtime or serverless environment version changed | Jobs API |
 | Performance mode change | serverless performance mode changed | Jobs API |
-| More input data | input size grew in line with the runtime | table history |
+| More input data | input size grew and the runtime rose with it, by at least a quarter as much | table history |
 | Small files | many more files for about the same bytes | table history |
 | Lost nodes | nodes lost, preempted or failed to start | cluster events |
 | Slower SQL statement | a statement got slower than its own history | query history |
@@ -461,7 +461,7 @@ python -m build && twine check --strict dist/*
 
 To release: raise `__version__` in `joblens/__init__.py`, add the changes under that version in
 `CHANGELOG.md`, merge, then create a GitHub release with the tag `v<version>` (for example
-`v0.1.2`). `.github/workflows/publish.yml` builds it, checks that the tag matches the version and
+`v0.1.6`). `.github/workflows/publish.yml` builds it, checks that the tag matches the version and
 uploads it to PyPI. A draft release, or a tag that does not match the version, publishes nothing.
 
 CI runs the tests on Python 3.10 to 3.13 and on the oldest supported SDK, and installs the built

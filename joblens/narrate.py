@@ -43,12 +43,13 @@ def _evidence_line(s: Suspect) -> str:
             for k, v in ev.items()
             if isinstance(v, dict) and "pct_change" in v
         ]
-        return "more input data: " + " and ".join(grown[:2]) + ", in line with the slowdown"
+        tail = ", in line with the slowdown" if ev.get("in_proportion", True) else ""
+        return "more input data: " + " and ".join(grown[:2]) + tail
     if s.rule == "cluster_config_change":
         rows = ev.get("changes", [])
         if rows:
             r = rows[0]
-            more = f" (and {len(rows) - 1} other setting(s))" if len(rows) > 1 else ""
+            more = f" (and {fmt.plural(len(rows) - 1, 'other setting')})" if len(rows) > 1 else ""
             where = f"task {r['task']}" if len(r.get("tasks", [r["task"]])) == 1 else r["task"]
             return (
                 f"a compute change: the {r['setting']} on {where} went from "
