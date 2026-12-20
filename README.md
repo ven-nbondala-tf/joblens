@@ -224,6 +224,10 @@ r.save("team_ops.joblens_runs")
 r.notify(slack_webhook=..., only_if_regressed=True)
 ```
 
+The report appears in the task's output, as in [this screenshot](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/in-job-task.png) of a run of
+the last task. The `history_table` widget also saves each report as a row, so you can query
+the job's history ([example](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/history-table.png)).
+
 What to expect:
 
 - The run is still going, so only finished tasks are compared, against the same tasks in earlier
@@ -296,6 +300,8 @@ joblens sweep --since 1d --only-regressed --fail-on-regression
 joblens diagnose --job-id 123 --profile prod
 joblens diagnose --job-id 123 --warehouse-id <id> --billing-view system.billing.usage
 ```
+
+The text report in a terminal: [screenshot](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/cli.png).
 
 Exit codes: 0 success, 1 error (no auth, unknown run), 2 a threshold you set was exceeded, 64 bad
 usage. From a laptop there is no Spark session, so table statistics, tracked steps and `save()`
