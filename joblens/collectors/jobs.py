@@ -156,6 +156,23 @@ def _resolve_task_compute(
     return "serverless", attrs, cluster_id, None
 
 
+def _git_of(run: Any) -> tuple[Any, Any]:
+    """The Git source of a run and the commit it used.
+
+    A single-task run carries ``git_source`` itself. In a multi-task run the Jobs API puts it on
+    each task instead, and only the tasks that ran from Git have a ``git_snapshot``.
+    """
+    candidates = [getattr(run, "git_source", None)] + [
+        getattr(t, "git_source", None) for t in (getattr(run, "tasks", None) or [])
+    ]
+    first = next((g for g in candidates if g is not None), None)
+    for g in candidates:
+        commit = _get(g, "git_snapshot", "used_commit") or getattr(g, "git_commit", None)
+        if commit:
+            return g, commit
+    return first, None
+
+
 def _task_snapshot(
     task: Any, job_clusters: dict[str, Any], environments: dict[str, Any], run_perf: str | None
 ) -> TaskSnapshot:
@@ -215,8 +232,7 @@ def snapshot_run(run: Any, job_name: str = "") -> RunSnapshot:
     wall = _ms_to_s(getattr(run, "run_duration", None))
     if not wall and start and end and end > start:
         wall = (end - start) / 1000.0
-    git = getattr(run, "git_source", None)
-    commit = _get(git, "git_snapshot", "used_commit") or getattr(git, "git_commit", None)
+    git, commit = _git_of(run)
     params = {
         str(getattr(p, "name", "")): str(getattr(p, "value", None) or getattr(p, "default", ""))
         for p in (getattr(run, "job_parameters", None) or [])
