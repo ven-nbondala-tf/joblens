@@ -82,10 +82,11 @@ def discover_inputs(s: Session, snap: RunSnapshot) -> tuple[list[InputTable], li
                 limits.append(f"Ignored input {n!r}: not a table name like catalog.schema.table.")
         return out[:MAX_TABLES], limits
     found: dict[str, InputTable] = {}
+    own = _own_tables(s)
     pools = [t.params for t in snap.tasks] + [snap.job_params]
     for params in pools:
         for k, v in params.items():
-            if k in _OWN_TABLE_KEYS or clean_name(v).lower() in _own_tables(s):
+            if k in _OWN_TABLE_KEYS or clean_name(v).lower() in own:
                 continue  # joblens's own history and steps tables are not job inputs
             if _KEY_HINT.search(k) and valid_table_name(v):
                 found.setdefault(clean_name(v).lower(), InputTable(clean_name(v), "high"))
@@ -103,7 +104,8 @@ def discover_inputs(s: Session, snap: RunSnapshot) -> tuple[list[InputTable], li
             continue
         parsed_any = True
         for n in parse_source(text):
-            found.setdefault(n.lower(), InputTable(n, "low"))
+            if n.lower() not in own:  # the report notebook reads joblens's own tables
+                found.setdefault(n.lower(), InputTable(n, "low"))
     if unreadable:
         more = f" and {len(unreadable) - 1} more" if len(unreadable) > 1 else ""
         limits.append(f"Could not read the source of {unreadable[0]}{more} to find input tables.")

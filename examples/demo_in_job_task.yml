@@ -18,5 +18,7 @@ tasks:
         warn_if_slower_pct: "50"
         history_table: team_ops.joblens_runs
         slack_secret: team-ops/joblens-slack-webhook   # <scope>/<key>, never the URL itself
-    # Serverless: add an environment with the joblens wheel.
-    # Classic: add the wheel under `libraries`.
+    # notebooks/report.py installs joblens from PyPI in its first cell, so this works on
+    # serverless as it is. On classic compute you can install it as a task library instead:
+    # libraries:
+    #   - pypi: { package: "joblens>=0.1,<0.2" }

@@ -16,7 +16,7 @@ STATUS = {
 
 
 def _ascii(text: str) -> str:
-    return text.replace("\u2192", "->").replace("\u00d7", "x").replace("\u2212", "-")
+    return text.replace("\u2192", "->").replace("\u00d7", "x")
 
 
 def render_text(r: Report, show_all_metrics: bool = False) -> str:

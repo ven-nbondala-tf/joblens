@@ -74,8 +74,9 @@ def new_statement(ctx: Ctx) -> list[Suspect]:
         Suspect(
             rule="new_statement",
             title=(
-                f"{len(rows)} new SQL statement{'s' if len(rows) > 1 else ''} added "
-                f"{fmt.seconds(added)}"
+                f"A new SQL statement added {fmt.seconds(added)}"
+                if len(rows) == 1
+                else f"{len(rows)} new SQL statements added {fmt.seconds(added)}"
             ),
             confidence=ctx.confidence(0.7 if share and share >= 0.4 else 0.5),
             explained_share=share,

@@ -4,8 +4,13 @@
 # MAGIC Add this notebook as the **last task** of a job. It explains whether this run is slower than
 # MAGIC usual and why. It never fails the job unless you set `fail_if_slower_pct`.
 # MAGIC
-# MAGIC Install joblens first: add the wheel as a task library, or on serverless as an
-# MAGIC environment dependency, for example `/Volumes/<catalog>/<schema>/<volume>/joblens-0.1.0-py3-none-any.whl`.
+# MAGIC The next cell installs joblens from PyPI. On classic compute you can instead add
+# MAGIC `joblens>=0.1,<0.2` as a PyPI library of this task and delete the cell. Without access
+# MAGIC to PyPI, change it to the path of the wheel in a Unity Catalog volume.
+
+# COMMAND ----------
+
+# MAGIC %pip install "joblens>=0.1,<0.2"
 
 # COMMAND ----------
 

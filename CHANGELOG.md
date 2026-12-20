@@ -1,10 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - README images and the text sample now come from real runs on Databricks. The rendered samples,
   `scripts/render_samples.py` and three duplicate example scripts were removed, and test files are
   named by topic.
+- Durations under 10 minutes keep their seconds ("1 min 59 s instead of the usual 1 min 16 s",
+  not "2 min instead of the usual 76 s"). Increases of 300 percent or more read as multiples
+  ("46x", not "+4491%").
+- When a new or slower SQL statement or step appears in the same run as a new Git commit, the
+  summary says the commit probably caused it, instead of listing them as unrelated causes.
+- Statement evidence reads "New statement, 54 s" or "Slower statement, 10 min to 29 min".
+  Negative durations use a plain hyphen.
+- Tables read in the report notebook's own source (the history and steps tables) are no longer
+  guessed as job inputs.
+- Install instructions use PyPI, with version pins for jobs and an offline wheel option.
+  `notebooks/report.py` installs joblens in its first cell.
 
 ## 0.1.1
 

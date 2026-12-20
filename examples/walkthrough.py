@@ -10,7 +10,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install /Volumes/main/tools/wheels/joblens-0.1.0-py3-none-any.whl
+# MAGIC %pip install joblens
 
 # COMMAND ----------
 
