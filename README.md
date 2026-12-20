@@ -7,13 +7,11 @@ usually doesn't, until someone notices the bill or a downstream dashboard is lat
 a run with that job's own recent runs and tells you what changed, how sure it is, and what to try
 next.
 
-![A joblens report for a job that got slower after a code change](https://raw.githubusercontent.com/ven-nbondala-tf/joblens/main/docs/images/code-change-light.png)
+![A joblens report for a serverless job that got slower after a commit added a step](https://raw.githubusercontent.com/ven-nbondala-tf/joblens/main/docs/images/s5-code-change-light.png)
 
-<sub>Sample report rendered from an offline scenario (`scripts/render_samples.py`). The job, ids
-and numbers are made up. [Dark theme](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/code-change-dark.png) ·
-[two possible causes](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/mixed-causes-light.png) ·
-[serverless SQL](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/serverless-statement-light.png) ·
-[normal run](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/normal-light.png)</sub>
+<sub>A report from a real run of a serverless job on Databricks. Job and run ids are masked.
+[Dark theme](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s5-code-change-dark.png) · [with the causes expanded](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s5-code-change-expanded-light.png) ·
+[more scenarios](#scenarios)</sub>
 
 ## Contents
 
@@ -22,6 +20,7 @@ and numbers are made up. [Dark theme](https://github.com/ven-nbondala-tf/joblens
 - [Five ways to run it](#five-ways-to-run-it)
 - [Everything you can pass to `diagnose`](#everything-you-can-pass-to-diagnose)
 - [Reading the report](#reading-the-report)
+- [Scenarios](#scenarios)
 - [Run it as the last task of a job](#run-it-as-the-last-task-of-a-job)
 - [Time the steps inside a task](#time-the-steps-inside-a-task)
 - [Compare two runs, sweep many jobs, command line](#compare-two-runs)
@@ -123,27 +122,26 @@ Any [setting](#configuration) can also be passed this way for one call.
 ## Reading the report
 
 ```text
-orders_daily (job 4182, run 9120455, classic compute)
-Slower than usual: 44 min instead of the usual 21 min (+114%)
+joblens_demo_git (job 4182, run 9120455, serverless compute)
+Slower than usual: 2 min instead of the usual 76 s (+57%)
 
-This run took 44 min, 24 min longer than the usual 21 min. The most likely reason is a code
-change: task transform_orders became 24 min slower after the commit changed from 4e1c2a9 to
-b93d07e.
+This run took 2 min, 43 s longer than the usual 76 s. The most likely reason is 1 new SQL
+statement added 54 s. Also possible: code change in commit 22203d0.
 
 Most likely cause
-  Code change in commit b93d07e
-  High confidence · accounts for nearly all of the slowdown
-    Commit                 4e1c2a9 -> b93d07e
-    Branch                 main
-    Task transform_orders  +24 min
-    Input size and compute did not change.
+  1 new SQL statement added 54 s
+  Medium confidence · accounts for nearly all of the slowdown
+    new, 54 s  SELECT statement fedb973b26ae
   Next steps
-    1. Start with task transform_orders, which took 24 min longer.
-    2. Review the diff between the two commits, starting with the code those tasks run.
-    3. Re-run the previous commit on the same input to confirm the change is the cause.
+    1. Check whether the new statement is intended. A recent code change often adds one.
+    2. If it is, review its cost on its own: filters, joins and the size of its inputs.
+
+Other possible causes
+  - Code change in commit 22203d0 (Medium confidence · accounts for nearly all of the
+    slowdown)
 ```
 
-The full sample is in [docs/samples/code-change.txt](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/samples/code-change.txt). How to read it:
+The same report as an [expanded image](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s5-code-change-expanded-light.png). How to read it:
 
 - **Usual** is the median of the earlier runs, not the average, so one bad night does not move it.
 - **Slower than usual** means the change is outside the job's normal run-to-run variation, and at
@@ -168,6 +166,24 @@ r.save("team_ops.joblens_runs")                     # append to a Delta history 
 r.notify(slack_webhook="https://hooks.slack.com/services/...", only_if_regressed=True)
 r.raise_if_slower(50)          # raise if 50 percent or more slower
 ```
+
+## Scenarios
+
+Each of these is a real serverless job with ten normal runs and one run made slower on purpose.
+The images are the cards joblens produced for the slow run.
+
+- **Normal run.** An ordinary run is reported as normal, with the numbers it was compared with.
+  [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s1-normal-light.png)
+- **A slower step.** A step timed with `track()` went from under a second to a minute. joblens names
+  the step. [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s2-step-light.png)
+- **A slower SQL statement.** The same join, with the same text, became slower because each key
+  matched far more rows. joblens names the join step and the statement.
+  [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s3-sql-light.png)
+- **A code change.** A new commit added a wide cross join. joblens shows the new statement, the
+  commit change from `ab9e21e` to `22203d0` and a link to the diff. [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s5-code-change-light.png)
+- **More input data.** The input table grew by 2.5 times. joblens reports the slower step and the
+  growth in input size and rows, and lists them in the table of changes.
+  [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s6-growth-light.png)
 
 ## Run it as the last task of a job
 
@@ -416,7 +432,6 @@ python3.13 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 pytest --cov                       # fails under 90 percent coverage
 ruff check . && mypy joblens
-python scripts/render_samples.py --png   # rebuild docs/samples and docs/images (needs playwright)
 python -m build --wheel
 ```
 

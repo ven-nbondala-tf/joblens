@@ -231,7 +231,7 @@ def test_spill_rule_from_event_logs_and_from_query_history():
     r = diagnose(run_id=TARGET, client=w)
     assert "spill" in [s.rule for s in r.suspects]
     # query history path (serverless): spill_bytes on statements
-    from .test_milestone4 import W, build, serverless_runs
+    from .test_statements import W, build, serverless_runs
 
     qs = build([("select 1 from a", 60)], [("select 1 from a", 60)])
     for q in qs:

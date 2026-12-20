@@ -38,6 +38,14 @@ this section is newer.
   "No single cause found" and a low-confidence limitation, and a job with a single run was
   reported as having no history.
 
+- Run from PyPI in a serverless notebook, the report card renders with `displayHTML`, reads
+  `system.query.history` through Spark, and shows tracked steps, input table statistics and the
+  Git commit (`git_snapshot.used_commit`) that changed between two runs. The Jobs API puts
+  `git_source` on each task for multi-task runs; joblens reads it from there.
+- Cause names matched the change that was made for a slower step, a slower SQL statement and a new
+  commit. For a 2.5 times larger input the slower step was named first, and the input growth shows
+  in the table of changes.
+
 **Refuted, and fixed**
 
 - The query history REST API does **not** list SQL issued by serverless notebook tasks. For a
@@ -57,11 +65,7 @@ this section is newer.
 
 - Anything on classic compute: cluster events, event logs for `data_skew` and `spill`, spot
   preemption, node-hours cost.
-- `git_source.git_snapshot.used_commit`: no job here uses Git, so the `code_change` rule has not
-  seen a real commit.
 - Queue time semantics: no run had a queue duration.
-- Table statistics (`DESCRIBE HISTORY`) and how the report card renders with `displayHTML` in the
-  notebook UI (the task ran, but the rendered card was not viewed).
 - System table lag: the statements of the run being diagnosed were not yet in
   `system.query.history` when the report task ran, so the report notes it and skips statement
   checks. Rerun `diagnose` later for those.
