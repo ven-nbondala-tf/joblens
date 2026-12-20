@@ -129,9 +129,9 @@ Any [setting](#configuration) can also be passed this way for one call.
 
 ```text
 joblens_demo_git (job 4182, run 9120455, serverless compute)
-Slower than usual: 1 min 59 s instead of the usual 1 min 16 s (+57%)
+Slower than usual: 2 min instead of the usual 1 min 16 s (+57%)
 
-This run took 1 min 59 s, 43 s longer than the usual 1 min 16 s. The most likely reason is a
+This run took 2 min, 43 s longer than the usual 1 min 16 s. The most likely reason is a
 SQL statement that earlier runs did not have, which added 54 s. The Git commit also changed
 in this run (to 22203d0), so that commit probably caused this. Check its diff.
 
