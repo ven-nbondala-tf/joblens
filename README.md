@@ -46,11 +46,11 @@ Where to put it on Databricks:
 | Where | How |
 |---|---|
 | A notebook | `%pip install joblens` in the first cell. After upgrading a version the notebook already imported, run `dbutils.library.restartPython()`. |
-| A job on classic compute | Add a PyPI library to the task: `libraries: [{pypi: {package: "joblens>=0.1,<0.2"}}]` |
-| A job on serverless compute | `%pip install "joblens>=0.1,<0.2"` in the notebook's first cell, or add `joblens` to the notebook's Environment panel |
+| A job on classic compute | Add a PyPI library to the task: `libraries: [{pypi: {package: "joblens>=0.1.3,<0.2"}}]` |
+| A job on serverless compute | `%pip install "joblens>=0.1.3,<0.2"` in the notebook's first cell, or add `joblens` to the notebook's Environment panel |
 | A laptop or CI | `pip install joblens`, then use the `joblens` command or the library |
 
-Pin to a minor version (`joblens>=0.1,<0.2`) in jobs, so a new release cannot change a
+Pin to a minor version (`joblens>=0.1.3,<0.2`, which allows fixes but not 0.2) in jobs, so a new release cannot change a
 production job's output without you choosing to upgrade.
 
 If your compute cannot reach PyPI, download the wheel once and put it in a Unity Catalog volume:
