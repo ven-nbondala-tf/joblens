@@ -118,6 +118,9 @@ class CostInfo:
     baseline_value: float | None = None
     pct_change: float | None = None
     unit: str = ""
+    # False when the number covers only a small part of the run (for example SQL compute in a
+    # run that is mostly Python), so it is not shown next to the run's duration.
+    representative: bool = True
 
 
 @dataclass

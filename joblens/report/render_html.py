@@ -124,7 +124,7 @@ def _stats(r: Report) -> str:
         ),
         ("Difference", fmt.signed_seconds(delta) + (f" ({x})" if x else "")),
     ]
-    if r.cost.value is not None and r.cost.pct_change is not None:
+    if r.cost.value is not None and r.cost.pct_change is not None and r.cost.representative:
         cells.append((_cost_label(r), fmt.pct(r.cost.pct_change)))
     body = "".join(
         f'<div class="stat"><div class="sl">{escape(a)}</div>'
