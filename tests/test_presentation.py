@@ -75,7 +75,9 @@ def test_summary_reads_like_a_sentence():
         run_id=TARGET,
         client=FakeW(history(10) + [run_dict(TARGET, index=10, tasks=[t], commit="bbb222")]),
     )
-    assert r.summary.startswith("This run took 40 min, 20 min longer than the usual 20 min.")
+    assert r.summary.startswith(
+        "This run took 40 min, which is 20 min longer than the usual 20 min."
+    )
     assert "The most likely reason is a code change: task load became 20 min slower" in r.summary
     assert "confidence" not in r.summary and "%" not in r.summary.split(".")[1]
     assert r.headline == "40 min instead of the usual 20 min (+100%)"

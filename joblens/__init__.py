@@ -1,6 +1,6 @@
 """joblens: explain why a Databricks job run got slower or more expensive."""
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 from .api import compare, diagnose  # noqa: E402
 from .config import configure  # noqa: E402

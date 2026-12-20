@@ -21,7 +21,7 @@ _PART = r"(?:`[^`]+`|[\w\-]+)"
 _IDENT = re.compile(rf"^{_PART}(?:\.{_PART}){{1,2}}$")
 _KEY_HINT = re.compile(r"(table|tbl|input|source|src|dataset)", re.I)
 _SRC_PATTERNS = [
-    re.compile(rf"\b(?:from|join)\s+({_PART}(?:\.{_PART}){{1,2}})", re.I),
+    re.compile(rf"\b(?:from|join)\s+({_PART}(?:\.{_PART}){{1,2}})(?![\w.`])(?!\s+import\b)", re.I),
     re.compile(r"\b(?:read|readStream|spark)\.table\(\s*[\"']([^\"']+)[\"']\s*\)"),
     re.compile(r"DeltaTable\.forName\(\s*\w+\s*,\s*[\"']([^\"']+)[\"']\s*\)"),
 ]
