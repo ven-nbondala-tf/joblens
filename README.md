@@ -46,11 +46,11 @@ Where to put it on Databricks:
 | Where | How |
 |---|---|
 | A notebook | `%pip install joblens` in the first cell. After upgrading a version the notebook already imported, run `dbutils.library.restartPython()`. |
-| A job on classic compute | Add a PyPI library to the task: `libraries: [{pypi: {package: "joblens>=0.1.3,<0.2"}}]` |
-| A job on serverless compute | `%pip install "joblens>=0.1.3,<0.2"` in the notebook's first cell, or add `joblens` to the notebook's Environment panel |
+| A job on classic compute | Add a PyPI library to the task: `libraries: [{pypi: {package: "joblens>=0.1.7,<0.2"}}]` |
+| A job on serverless compute | `%pip install "joblens>=0.1.7,<0.2"` in the notebook's first cell, or add `joblens` to the notebook's Environment panel |
 | A laptop or CI | `pip install joblens`, then use the `joblens` command or the library |
 
-In jobs, pin to the current minor version (`joblens>=0.1.3,<0.2`). Later 0.1 fix releases are
+In jobs, pin to the current minor version (`joblens>=0.1.7,<0.2`). Later 0.1 fix releases are
 picked up on the next run; 0.2, which may change behavior or the history table, is only used
 once you change the pin.
 
@@ -199,7 +199,7 @@ Each one also has a short scrolling GIF: [normal](https://github.com/ven-nbondal
 - **A code change.** A new commit added a wide cross join. joblens shows the new statement, says
   the commit (from `ab9e21e` to `22203d0`) probably caused it, and links to the diff. [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s5-code-change-light.png)
 - **More input data.** The input table grew by 2.5 times. joblens names more input data as the
-  most likely cause, and shows that the step reading it slowed by about as much.
+  most likely cause, and shows that the SQL statement reading it slowed by about as much.
   [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s6-growth-light.png)
 
 ## Run it as the last task of a job

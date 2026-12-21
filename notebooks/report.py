@@ -5,12 +5,12 @@
 # MAGIC usual and why. It never fails the job unless you set `fail_if_slower_pct`.
 # MAGIC
 # MAGIC The next cell installs joblens from PyPI. On classic compute you can instead add
-# MAGIC `joblens>=0.1.3,<0.2` as a PyPI library of this task and delete the cell. Without access
+# MAGIC `joblens>=0.1.7,<0.2` as a PyPI library of this task and delete the cell. Without access
 # MAGIC to PyPI, change it to the path of the wheel in a Unity Catalog volume.
 
 # COMMAND ----------
 
-# MAGIC %pip install "joblens>=0.1.3,<0.2"
+# MAGIC %pip install "joblens>=0.1.7,<0.2"
 
 # COMMAND ----------
 

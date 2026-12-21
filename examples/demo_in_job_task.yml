@@ -21,4 +21,4 @@ tasks:
     # notebooks/report.py installs joblens from PyPI in its first cell, so this works on
     # serverless as it is. On classic compute you can install it as a task library instead:
     # libraries:
-    #   - pypi: { package: "joblens>=0.1.3,<0.2" }
+    #   - pypi: { package: "joblens>=0.1.7,<0.2" }
