@@ -7,7 +7,7 @@
 #   2. In this repo: Settings > Environments > New environment "pypi". Optionally require a
 #      reviewer, so nothing is published without a second click.
 #   3. Bump `__version__` in joblens/__init__.py, update CHANGELOG.md, then create
-#      a release with a tag such as v0.1.6. This workflow builds, checks and uploads it.
+#      a release with a tag such as v0.2.0. This workflow builds, checks and uploads it.
 name: publish
 on:
   release:

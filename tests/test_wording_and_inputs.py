@@ -137,3 +137,29 @@ def test_sql_compute_is_not_a_headline_number_for_a_mostly_python_run():
     assert not small.representative and "outside SQL" in small.label
     big = _cost(snap(180.0, 120.0), [snap(4.0, 76.0)] * 3)
     assert big.representative and "outside SQL" not in big.label
+
+
+def test_metric_table_does_not_repeat_or_mislabel_rows():
+    from joblens.models import MetricDiff
+    from joblens.report.explain import metric_rows
+
+    ms = [
+        MetricDiff(
+            "input.bytes", "input", "numeric", "bytes", 10.0, None, 25.0, 150.0, flagged=True
+        ),
+        MetricDiff("input.table.a.b.c.bytes", "input", "numeric", "bytes", 10.0, None, 25.0, 150.0),
+        MetricDiff("queue_total_s", "job", "numeric", "s", 0.0, None, 0.0, None),
+        MetricDiff(
+            "task.t.compute_kind", "task:t", "categorical", "", "serverless", None, "serverless"
+        ),
+    ]
+    rows = {r.label: r.change for r in metric_rows(ms)}
+    assert rows == {"Input size": "+150%", "Time in queue": "no change", "t: compute type": "same"}
+
+
+def test_lower_first_keeps_acronyms_only():
+    from joblens.narrate import _lower_first
+
+    assert _lower_first("A SQL statement went up") == "a SQL statement went up"
+    assert _lower_first("SQL time rose") == "SQL time rose"
+    assert _lower_first("Input grew 50%") == "input grew 50%"

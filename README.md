@@ -198,8 +198,8 @@ Each one also has a short scrolling GIF: [normal](https://github.com/ven-nbondal
   [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s3-sql-light.png)
 - **A code change.** A new commit added a wide cross join. joblens shows the new statement, says
   the commit (from `ab9e21e` to `22203d0`) probably caused it, and links to the diff. [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s5-code-change-light.png)
-- **More input data.** The input table grew by 2.5 times. joblens reports the slower step and the
-  growth in input size and rows, and lists them in the table of changes.
+- **More input data.** The input table grew by 2.5 times. joblens names more input data as the
+  most likely cause, and shows that the step reading it slowed by about as much.
   [Report](https://github.com/ven-nbondala-tf/joblens/blob/main/docs/images/s6-growth-light.png)
 
 ## Run it as the last task of a job
@@ -420,7 +420,7 @@ Admins: [docs/ADMIN.md](https://github.com/ven-nbondala-tf/joblens/blob/main/doc
 | Waiting for compute | queue or start-up time grew while execution did not | Jobs API |
 | Runtime change | Databricks Runtime or serverless environment version changed | Jobs API |
 | Performance mode change | serverless performance mode changed | Jobs API |
-| More input data | input size grew and the runtime rose with it, by at least a quarter as much | table history |
+| More input data | input size grew, and a step, statement or task (or the whole run) slowed with it | table history |
 | Small files | many more files for about the same bytes | table history |
 | Lost nodes | nodes lost, preempted or failed to start | cluster events |
 | Slower SQL statement | a statement got slower than its own history | query history |
@@ -461,7 +461,7 @@ python -m build && twine check --strict dist/*
 
 To release: raise `__version__` in `joblens/__init__.py`, add the changes under that version in
 `CHANGELOG.md`, merge, then create a GitHub release with the tag `v<version>` (for example
-`v0.1.6`). `.github/workflows/publish.yml` builds it, checks that the tag matches the version and
+`v0.2.0`). `.github/workflows/publish.yml` builds it, checks that the tag matches the version and
 uploads it to PyPI. A draft release, or a tag that does not match the version, publishes nothing.
 
 CI runs the tests on Python 3.10 to 3.13 and on the oldest supported SDK, and installs the built

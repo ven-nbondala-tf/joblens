@@ -21,7 +21,11 @@ def headline(status: str, pct: float | None, target_s: float | None, base_s: flo
 
 
 def _lower_first(text: str) -> str:
-    return text[:1].lower() + text[1:] if text[:2] != text[:2].upper() else text
+    """Lower-case the first word for use mid-sentence, unless it is an acronym such as SQL."""
+    first = text.split(" ", 1)[0]
+    if len(first) > 1 and first.isupper():
+        return text
+    return text[:1].lower() + text[1:]
 
 
 def _evidence_line(s: Suspect) -> str:
@@ -43,7 +47,11 @@ def _evidence_line(s: Suspect) -> str:
             for k, v in ev.items()
             if isinstance(v, dict) and "pct_change" in v
         ]
-        tail = ", in line with the slowdown" if ev.get("in_proportion", True) else ""
+        part = ev.get("slowed_part")
+        if isinstance(part, dict):
+            tail = f", and {part['part']} slowed {part['pct_change']:.0f}% with it"
+        else:
+            tail = ", in line with the slowdown" if ev.get("in_proportion", True) else ""
         return "more input data: " + " and ".join(grown[:2]) + tail
     if s.rule == "cluster_config_change":
         rows = ev.get("changes", [])
@@ -140,6 +148,11 @@ def summarize(
             "this. Check its diff."
         )
         suspects = [s for s in suspects if s is not code]
+    if first.rule == "data_growth" and first.evidence.get("slowed_part"):
+        # The slower step or statement is how the growth showed up, not a second cause.
+        suspects = [first] + [
+            s for s in suspects[1:] if s.rule not in ("step_regression", "statement_regression")
+        ]
     if len(suspects) > 1:
         others = [_lower_first(s.title) for s in suspects[1:3]]
         parts.append("Also possible: " + "; ".join(others) + ".")
