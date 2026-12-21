@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.7
+
+- More input data leads the report when a step, SQL statement or task slowed by about as much as
+  the input grew, even when fixed time elsewhere keeps the whole run's change small. In the growth
+  demo the input grew 152% and the step reading it 140%, but the run only 37%, so 0.1.6 named the
+  step as the cause and did not list the growth. The slower step is then described as how the
+  growth showed up, not as a second cause.
+- The table of metrics says "same" for a setting that did not change and "no change" for a
+  value that stayed at zero, instead of "changed" and "n/a".
+- With a single input table, its rows are not repeated under the table's own name.
+- "Also possible: A SQL statement ..." reads "a SQL statement" mid-sentence.
+
 ## 0.1.6
 
 - Input growth now counts as a cause, with lower confidence, when fixed start-up time makes the

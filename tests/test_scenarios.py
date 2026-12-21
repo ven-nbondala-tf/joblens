@@ -180,3 +180,51 @@ def test_data_growth_ignored_when_runtime_barely_moves(monkeypatch):
     monkeypatch.setattr(api, "ENRICHERS", [sizes(100, 1000)])
     r = run(target_run(1500))  # +25 percent runtime against +900 percent input
     assert all(s.rule != "data_growth" for s in r.suspects)
+
+
+def test_data_growth_leads_when_a_step_slowed_with_the_input(monkeypatch):
+    import importlib
+
+    dg = importlib.import_module("joblens.rules.data_growth")
+
+    monkeypatch.setattr(api, "ENRICHERS", [sizes(100, 252)])
+    real = dg._slowed_parts
+    monkeypatch.setattr(dg, "_slowed_parts", lambda ctx: real(ctx) + [("step 'transform'", 140.0)])
+    r = run(target_run(1650))  # +37 percent overall, diluted by fixed time
+    assert r.suspects[0].rule == "data_growth"
+    assert r.suspects[0].title == "Input grew 152%, and step 'transform' slowed 140% with it"
+    assert "step 'transform' slowed 140% with it" in r.summary
+
+
+def test_slowed_parts_reads_steps_statements_and_tasks():
+    import importlib
+
+    from joblens.config import get_config
+    from joblens.models import MetricDiff, RunSnapshot, StatementDiff, StepDiff
+    from joblens.rules.base import Ctx
+
+    dg = importlib.import_module("joblens.rules.data_growth")
+    ctx = Ctx(
+        RunSnapshot(run_id=1),
+        [],
+        [
+            MetricDiff(
+                "task.w.duration_s",
+                "task:w",
+                "numeric",
+                "s",
+                48.0,
+                None,
+                77.0,
+                60.0,
+                flagged=True,
+                direction="up",
+            )
+        ],
+        get_config(),
+        statements=[StatementDiff("f", "regressed", "", 20.0, 49.0)],
+        steps=[StepDiff("transform", 21.0, 49.0, 133.3)],
+    )
+    got = dict(dg._slowed_parts(ctx))
+    assert got["step 'transform'"] == 133.3 and round(got["a SQL statement"]) == 145
+    assert got["task w"] == 60.0

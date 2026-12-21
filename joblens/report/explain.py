@@ -20,6 +20,7 @@ _HIDDEN = {
     "switched_to_standard",
     "runtime_pct_change",
     "in_proportion",
+    "slowed_part",
     "note",
     "commit_before",
     "commit_after",
@@ -163,12 +164,15 @@ def _values(m: MetricDiff) -> tuple[str, str, str]:
         change = fmt.pct(m.pct_change)
         if m.pct_change is None and not m.baseline and m.target:
             change = "new"
+        elif m.pct_change is None and (m.baseline or 0) == (m.target or 0):
+            change = "no change"
         return (
             fmt.metric_value(m.baseline, m.unit),
             fmt.metric_value(m.target, m.unit),
             change,
         )
-    return fmt.short_sha(m.baseline), fmt.short_sha(m.target), "changed"
+    same = str(m.baseline) == str(m.target)
+    return fmt.short_sha(m.baseline), fmt.short_sha(m.target), "same" if same else "changed"
 
 
 def metric_rows(metrics: list[MetricDiff]) -> list[MetricRow]:
@@ -178,6 +182,10 @@ def metric_rows(metrics: list[MetricDiff]) -> list[MetricRow]:
     count went from 8 to 4) becomes one row, so a job with twenty tasks does not print twenty
     near-identical lines.
     """
+    # With a single input table its own rows repeat the input totals, so show the totals only.
+    tables = {m.name.rsplit(".", 1)[0] for m in metrics if m.name.startswith("input.table.")}
+    if len(tables) == 1:
+        metrics = [m for m in metrics if not m.name.startswith("input.table.")]
     ordered = sorted(metrics, key=lambda m: fmt.metric_order(m.name))
     groups: dict[tuple[str, str, str, str], list[MetricDiff]] = {}
     keys: list[tuple[str, str, str, str]] = []
