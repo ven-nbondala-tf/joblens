@@ -1,8 +1,8 @@
 # Verify against a real workspace
 
 joblens was built against `databricks-sdk` 0.178.0 and tested on fixtures. One real workspace
-check has been done so far (2026-12-19, a personal AWS workspace on Databricks Free Edition, which
-has serverless compute only and 26 jobs with up to 23 runs each). This page records what that
+check has been done so far (2026-12-19, a Databricks Free Edition workspace, which
+has serverless compute only, with demo jobs that each had many runs). This page records what that
 check confirmed, what it refuted, and what is still unchecked. The tables further down list every
 assumption by milestone, with how to check each. Where a row below contradicts a row further down,
 this section is newer.
@@ -12,7 +12,7 @@ this section is newer.
 **Confirmed**
 
 - `diagnose`, `compare` and `sweep` run end to end from the CLI against the real Jobs API. A sweep
-  of 26 jobs took about 40 seconds with 3 workers and none failed.
+  of every job in the workspace took about 40 seconds with 3 workers and none failed.
 - Serverless tasks are detected, and `effective_performance_target` and the job environment
   version (`environment_spec.environment_version`) are read correctly.
 - Task `run_id`, `start_time` and the setup, execution and cleanup durations are present and
