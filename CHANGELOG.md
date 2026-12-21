@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.6
+
+- Input growth now counts as a cause, with lower confidence, when fixed start-up time makes the
+  runtime rise by less than the input, and file counts are left to the small files rule. The
+  0.1.1 notes listed this change, but it had stayed on a branch and was not in 0.1.1 to 0.1.5.
+  When the runtime did not rise in proportion, the title says so ("Input grew 150%, while the
+  runtime rose 50%") instead of calling them close.
+- The last "(s)" plurals are gone: sweep summaries read "3 jobs checked", and a change to several
+  settings reads "and 2 other settings".
+
 ## 0.1.5
 
 - SQL compute is no longer shown next to the run's duration when it is a small part of the run.

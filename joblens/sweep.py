@@ -54,7 +54,7 @@ class SweepResult:
         out = ["  ".join(c.ljust(w) for c, w in zip(r, widths, strict=True)).rstrip() for r in rows]
         out.append("")
         out.append(
-            f"{len(self.reports)} job(s) checked, {len(self.regressed)} regressed, "
+            f"{fmt.plural(len(self.reports), 'job')} checked, {len(self.regressed)} regressed, "
             f"{len(self.skipped)} skipped, {len(self.errors)} failed."
         )
         for jid, why in self.errors:

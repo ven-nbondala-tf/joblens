@@ -94,7 +94,7 @@ def test_sweep_text_and_markdown_summaries():
     assert (
         "Most likely cause" in text.splitlines()[0] and "alpha" in text and "5 job(s)" not in text
     )
-    assert "3 job(s) checked, 2 regressed, 1 skipped, 1 failed." in text
+    assert "3 jobs checked, 2 regressed, 1 skipped, 1 failed." in text
     md = res.to_markdown(only_regressed=True)
     assert md.count("| 1 |") == 1 and "bravo" not in md
     json.dumps(res.to_dict(), default=str)

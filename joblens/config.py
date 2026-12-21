@@ -68,7 +68,7 @@ def configure(**kwargs: Any) -> None:
     valid = {f.name for f in fields(Config)}
     bad = set(kwargs) - valid
     if bad:
-        raise TypeError(f"Unknown joblens setting(s): {', '.join(sorted(bad))}")
+        raise TypeError(f"Unknown joblens setting: {', '.join(sorted(bad))}")
     _configured.update(kwargs)
 
 

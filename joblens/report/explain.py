@@ -19,6 +19,7 @@ _HIDDEN = {
     "fingerprint",
     "switched_to_standard",
     "runtime_pct_change",
+    "in_proportion",
     "note",
     "commit_before",
     "commit_after",
